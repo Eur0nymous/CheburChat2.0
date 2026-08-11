@@ -16,7 +16,7 @@ namespace CheburChat.Donain
 
         public void sas()
         {
-            bool a;
+            bool a; //aaa
         }
     }
 }
