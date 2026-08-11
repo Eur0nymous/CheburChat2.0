@@ -10,8 +10,8 @@ namespace CheburChat.Donain
         public string? Bio { get; set; }
     }
 
-    public class Pivi : User {
-        public string HH { get; set; }
-
+    public class Pivo : BaseEntity
+    {
+        public string РУССКОЕНАЗВАНИЕ { get; set; }
     }
 }
