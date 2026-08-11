@@ -12,6 +12,11 @@ namespace CheburChat.Donain
 
     public class Pivo : BaseEntity
     {
-        public str{ get; set; }
+        public string UserName { get; set; } = "TestUser";
+        public string? Email { get; set; }
+        public string? Bio { get; set; }
+        public string? rrr { get; set; }
+        public string? rjro { get; set; }
+
     }
 }
