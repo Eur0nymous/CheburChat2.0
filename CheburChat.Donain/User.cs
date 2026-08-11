@@ -18,5 +18,6 @@ namespace CheburChat.Donain
         public string? rrr { get; set; }
         public string? rjro { get; set; }
 
+        public str{ get; set; }
     }
 }
