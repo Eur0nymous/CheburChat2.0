@@ -9,6 +9,9 @@ namespace CheburChat.Donain // aasdfasfasfafsfsafasfasfasfasfa
         public string? Email { get; set; }
         public string? Bio { get; set; }
     }
-    public class TIMOFEI { }
+    public class TIMOFEI
+    {
 
+        public string GG { get; set; } = "op";
+    }
 }
