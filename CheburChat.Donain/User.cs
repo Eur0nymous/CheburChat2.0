@@ -1,7 +1,7 @@
 ﻿using CheburChat.Donain;
 using System.ComponentModel.DataAnnotations;
 
-namespace CheburChat.Donain
+namespace CheburChat.Donain // aasdfasfasfafsfsafasfasfasfasfa
 {
     public class User : BaseEntity
     {
@@ -9,4 +9,6 @@ namespace CheburChat.Donain
         public string? Email { get; set; }
         public string? Bio { get; set; }
     }
+    public class TIMOFEI { }
+
 }
