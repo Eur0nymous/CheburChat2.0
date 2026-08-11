@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/Core/">
+    <Project Path="CheburChat.Application/CheburChat.Application.csproj" />
+    <Project Path="CheburChat.Donain/CheburChat.Donain.csproj" />
+  </Folder>
+  <Folder Name="/Infastruct/">
+    <Project Path="CheburChat.Persistence/CheburChat.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/Present/">
+    <Project Path="CheburChat.API/CheburChat.API.csproj" />
+  </Folder>
+  <Folder Name="/Tests/" />
+</Solution>
