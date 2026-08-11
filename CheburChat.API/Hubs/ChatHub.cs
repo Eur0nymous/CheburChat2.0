@@ -54,7 +54,7 @@ namespace CheburChat.API.Hubs
         }
 
         // ===== ОТПРАВКА СООБЩЕНИЯ С ПОДРОБНЫМИ ЛОГАМИ =====
-        public async Task SendMessage(string receiver, string content, int? replyTo = null)
+        public async Task SendMessage(string receiver, string content)
         {
             var sender = GetUsername();
             Console.WriteLine($"📨 [START] SendMessage: sender='{sender}', receiver='{receiver}', content='{content}'");
@@ -69,7 +69,7 @@ namespace CheburChat.API.Hubs
             try
             {
                 Console.WriteLine("📨 [1] Вызов MessageService.SendMessageAsync...");
-                var message = await _messageService.SendMessageAsync(sender, receiver, content, replyTo);
+                var message = await _messageService.SendMessageAsync(sender, receiver, content, null);
                 Console.WriteLine($"✅ [2] Сообщение сохранено, ID: {message.Id}");
 
                 Console.WriteLine("📨 [3] Отправляем MessageSent отправителю...");
@@ -95,7 +95,8 @@ namespace CheburChat.API.Hubs
             }
         }
 
-        // ===== ОСТАЛЬНЫЕ МЕТОДЫ (друзья, посты) =====
+        // ===== ОСТАЛЬНЫЕ МЕТОДЫ =====
+
         public async Task SendFriendRequest(string toUser)
         {
             var fromUser = GetUsername();
