@@ -50,7 +50,8 @@
             align-items: center;
         }
 
-        input {
+        input,
+        textarea {
             padding: 8px 12px;
             border-radius: 6px;
             border: 1px solid #333;
@@ -59,12 +60,25 @@
             font-size: 14px;
             flex: 1;
             min-width: 80px;
+            font-family: 'Segoe UI', Arial, sans-serif;
         }
 
-            input:focus {
+        textarea {
+            resize: vertical;
+            min-height: 60px;
+            width: 100%;
+        }
+
+            input:focus,
+            textarea:focus {
                 outline: none;
                 border-color: #ff2e2e;
             }
+
+        input[type="file"] {
+            padding: 6px;
+            background: #111;
+        }
 
         .btn {
             padding: 8px 16px;
@@ -90,6 +104,22 @@
 
             .btn-secondary:hover {
                 background: #444;
+            }
+
+        .btn-success {
+            background: #00c853;
+        }
+
+            .btn-success:hover {
+                background: #00e676;
+            }
+
+        .btn-danger {
+            background: #d50000;
+        }
+
+            .btn-danger:hover {
+                background: #ff1744;
             }
 
         .badge {
@@ -164,11 +194,80 @@
             color: #ff4444;
         }
 
+        .success {
+            color: #00ff88;
+        }
+
         #authStatus {
             font-size: 13px;
             color: #666;
             margin-top: 6px;
         }
+
+        .file-label {
+            display: inline-block;
+            padding: 4px 12px;
+            background: #222;
+            border: 1px dashed #444;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            color: #aaa;
+            transition: 0.2s;
+        }
+
+            .file-label:hover {
+                border-color: #ff2e2e;
+                color: #fff;
+            }
+
+        .file-preview {
+            max-width: 100%;
+            max-height: 150px;
+            border-radius: 8px;
+            margin-top: 8px;
+            border: 1px solid #222;
+        }
+
+        .friends-list,
+        .requests-list {
+            margin-top: 10px;
+            padding: 10px;
+            background: #0a0a0a;
+            border-radius: 8px;
+            border: 1px solid #1a1a1a;
+            font-size: 14px;
+        }
+
+        .friend-item,
+        .request-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 0;
+            border-bottom: 1px solid #111;
+        }
+
+            .friend-item:last-child,
+            .request-item:last-child {
+                border-bottom: none;
+            }
+
+        .online-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+
+            .online-dot.online {
+                background: #00ff88;
+            }
+
+            .online-dot.offline {
+                background: #555;
+            }
     </style>
 </head>
 <body>
@@ -204,6 +303,20 @@
         </div>
     </div>
 
+    <!-- ===== ПРОФИЛЬ ===== -->
+    <div class="section">
+        <h2>👤 Профиль</h2>
+        <div class="flex">
+            <input type="text" id="profileBio" placeholder="Био" style="flex: 1;">
+            <input type="text" id="profileCity" placeholder="Город" style="flex: 1;">
+        </div>
+        <div class="flex" style="margin-top: 6px;">
+            <input type="file" id="avatarFile" accept="image/*" style="flex: 1;">
+            <button onclick="updateProfile()" class="btn">📸 Обновить профиль</button>
+            <img id="avatarPreview" class="file-preview" style="display: none; max-height: 80px;">
+        </div>
+    </div>
+
     <!-- ===== ДРУЗЬЯ ===== -->
     <div class="section">
         <h2>👥 Друзья</h2>
@@ -215,10 +328,10 @@
             <button onclick="getFriendsList()" class="btn-secondary">📋 Список друзей</button>
             <button onclick="getFriendRequests()" class="btn-secondary">📨 Входящие заявки</button>
         </div>
-        <div id="friendsList" class="friends-list" style="display: none; margin-top: 10px; padding: 10px; background: #0a0a0a; border-radius: 8px; border: 1px solid #1a1a1a; font-size: 14px;">
+        <div id="friendsList" class="friends-list" style="display: none;">
             <span style="color: #666;">Загрузите список друзей</span>
         </div>
-        <div id="requestsList" class="requests-list" style="display: none; margin-top: 10px; padding: 10px; background: #0a0a0a; border-radius: 8px; border: 1px solid #1a1a1a; font-size: 14px;">
+        <div id="requestsList" class="requests-list" style="display: none;">
             <span style="color: #666;">Загрузите входящие заявки</span>
         </div>
     </div>
@@ -226,11 +339,19 @@
     <!-- ===== ПОСТЫ ===== -->
     <div class="section">
         <h2>📝 Посты</h2>
-        <div class="flex">
-            <input type="text" id="postContent" placeholder="Текст поста" style="flex: 1;">
-            <button onclick="sendPost()" class="btn">📤 Опубликовать</button>
-        </div>
+        <textarea id="postContent" placeholder="Что нового?"></textarea>
         <div class="flex" style="margin-top: 6px;">
+            <input type="file" id="postImage" accept="image/*" style="flex: 1;">
+            <input type="file" id="postVideo" accept="video/*" style="flex: 1;">
+            <button onclick="createPost()" class="btn">📤 Опубликовать</button>
+        </div>
+        <div id="postImagePreview" style="display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap;"></div>
+    </div>
+
+    <!-- ===== ЛАЙКИ И РЕАКЦИИ ===== -->
+    <div class="section">
+        <h2>❤️ Лайки и реакции</h2>
+        <div class="flex">
             <input type="number" id="likePostId" placeholder="ID поста" style="width: 120px;">
             <button onclick="sendLike()" class="btn-secondary">❤️ Лайк</button>
             <button onclick="sendReaction('❤️')" class="btn-secondary">❤️</button>
@@ -239,7 +360,12 @@
             <button onclick="sendReaction('😢')" class="btn-secondary">😢</button>
             <button onclick="sendReaction('😡')" class="btn-secondary">😡</button>
         </div>
-        <div class="flex" style="margin-top: 6px;">
+    </div>
+
+    <!-- ===== КОММЕНТАРИИ ===== -->
+    <div class="section">
+        <h2>💬 Комментарии</h2>
+        <div class="flex">
             <input type="number" id="commentPostId" placeholder="ID поста" style="width: 120px;">
             <input type="text" id="commentContent" placeholder="Текст комментария" style="flex: 1;">
             <button onclick="sendComment()" class="btn-secondary">💬 Отправить</button>
@@ -261,6 +387,19 @@
         </div>
     </div>
 
+    <!-- ===== ПОЛУЧИТЬ ПОСТЫ ===== -->
+    <div class="section">
+        <h2>📋 Получить посты</h2>
+        <div class="flex">
+            <button onclick="getPosts()" class="btn-secondary">📋 Все посты</button>
+            <button onclick="getPostById()" class="btn-secondary">🔍 Пост по ID</button>
+            <input type="number" id="getPostId" placeholder="ID поста" style="width: 120px;">
+        </div>
+        <div id="postsList" style="margin-top: 10px; padding: 10px; background: #0a0a0a; border-radius: 8px; border: 1px solid #1a1a1a; max-height: 300px; overflow-y: auto; font-size: 13px;">
+            <span style="color: #666;">Посты появятся здесь</span>
+        </div>
+    </div>
+
     <!-- ===== ЛОГ ===== -->
     <div class="section">
         <h2>📋 Лог событий</h2>
@@ -272,6 +411,7 @@
 
     <script>
         let connection = null;
+        let currentUser = '';
 
         // ============================================================
         // ===== АУТЕНТИФИКАЦИЯ =====
@@ -302,9 +442,9 @@
                 localStorage.setItem('jwt_token', data.token);
                 document.getElementById('authStatus').innerHTML = `✅ Вход выполнен как <strong>${data.userName}</strong>`;
                 document.getElementById('username').value = data.userName;
+                currentUser = data.userName;
 
                 addLog(`✅ Вход выполнен: ${data.userName}`, 'online');
-
                 setTimeout(connect, 500);
             } catch (error) {
                 addLog(`❌ Ошибка входа: ${error.message}`, 'error');
@@ -350,6 +490,8 @@
         function connect() {
             const username = document.getElementById('username').value.trim();
             if (!username) { alert('Введите имя!'); return; }
+            currentUser = username;
+            localStorage.setItem('cheburchat_test_user', username);
 
             const token = localStorage.getItem('jwt_token');
             if (!token) {
@@ -373,6 +515,16 @@
             // ===== СОБЫТИЯ =====
             connection.on('NewFriendRequest', (data) => {
                 addLog(`📨 <strong>${data.FromUser}</strong> хочет добавить вас в друзья!`, 'friend');
+                document.getElementById('requestsList').style.display = 'block';
+                document.getElementById('requestsList').innerHTML = `
+                        <div class="request-item">
+                            <span>📨 <strong>${data.FromUser}</strong> хочет добавить вас в друзья</span>
+                            <div>
+                                <button onclick="acceptFriendRequestFrom('${data.FromUser}')" class="btn-success" style="padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; color: #fff; font-weight: 600;">✅</button>
+                                <button onclick="declineFriendRequestFrom('${data.FromUser}')" class="btn-danger" style="padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; color: #fff; font-weight: 600;">❌</button>
+                            </div>
+                        </div>
+                    `;
             });
 
             connection.on('FriendRequestSent', (data) => {
@@ -398,7 +550,7 @@
             });
 
             connection.on('PostLiked', (data) => {
-                addLog(`❤️ <strong>${data.username}</strong> лайкнул пост #${data.postId} (${data.likeCount}❤️)`, 'message');
+                addLog(`❤️ <strong>${data.username}</strong> лайкнул пост #${data.postId}`, 'message');
             });
 
             connection.on('PostReacted', (data) => {
@@ -443,7 +595,6 @@
                 addLog(`❌ Ошибка: ${error}`, 'error');
             });
 
-            // ===== ПОДКЛЮЧЕНИЕ =====
             connection.start()
                 .then(() => {
                     document.getElementById('status-badge').className = 'badge online';
@@ -467,6 +618,50 @@
             }
         }
 
+        function getOnlineUsers() {
+            if (connection && connection.state === signalR.HubConnectionState.Connected) {
+                connection.invoke('GetOnlineUsers');
+            }
+        }
+
+        // ============================================================
+        // ===== ПРОФИЛЬ =====
+        // ============================================================
+
+        async function updateProfile() {
+            const bio = document.getElementById('profileBio').value.trim();
+            const city = document.getElementById('profileCity').value.trim();
+            const avatarFile = document.getElementById('avatarFile').files[0];
+
+            const formData = new FormData();
+            if (bio) formData.append('bio', bio);
+            if (city) formData.append('city', city);
+            if (avatarFile) formData.append('avatar', avatarFile);
+
+            try {
+                const response = await fetch('/profile/update', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + localStorage.getItem('jwt_token')
+                    },
+                    body: formData
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    addLog(`✅ Профиль обновлён!`, 'success');
+                    if (data.avatar) {
+                        document.getElementById('avatarPreview').src = data.avatar;
+                        document.getElementById('avatarPreview').style.display = 'block';
+                    }
+                } else {
+                    addLog(`❌ ${data.error || 'Ошибка обновления профиля'}`, 'error');
+                }
+            } catch (error) {
+                addLog(`❌ Ошибка: ${error.message}`, 'error');
+            }
+        }
+
         // ============================================================
         // ===== ДРУЗЬЯ =====
         // ============================================================
@@ -481,65 +676,6 @@
                 .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
         }
 
-        function getFriendsList() {
-            const list = document.getElementById('friendsList');
-            list.style.display = 'block';
-            list.innerHTML = '<span style="color: #666;">Загрузка...</span>';
-
-            fetch('/friends')
-                .then(res => res.json())
-                .then(data => {
-                    if (data.length === 0) {
-                        list.innerHTML = '<span style="color: #666;">🤷 Нет друзей</span>';
-                        return;
-                    }
-                    let html = '';
-                    data.forEach(f => {
-                        html += `
-                                <div class="friend-item" style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #111;">
-                                    <span>${f.username}</span>
-                                    <span style="color: #666; font-size: 12px;">${f.isOnline ? '🟢 онлайн' : '⚪ офлайн'}</span>
-                                </div>
-                            `;
-                    });
-                    list.innerHTML = html;
-                })
-                .catch(err => {
-                    list.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${err}</span>`;
-                });
-        }
-
-        function getFriendRequests() {
-            const list = document.getElementById('requestsList');
-            list.style.display = 'block';
-            list.innerHTML = '<span style="color: #666;">Загрузка...</span>';
-
-            fetch('/friends/requests')
-                .then(res => res.json())
-                .then(data => {
-                    if (data.length === 0) {
-                        list.innerHTML = '<span style="color: #666;">📭 Нет входящих заявок</span>';
-                        return;
-                    }
-                    let html = '';
-                    data.forEach(r => {
-                        html += `
-                                <div class="request-item" style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #111;">
-                                    <span>📨 <strong>${r.username}</strong></span>
-                                    <div>
-                                        <button onclick="acceptFriendRequestFrom('${r.username}')" style="padding: 2px 10px; background: #00c853; border: none; border-radius: 4px; color: #fff; cursor: pointer;">✅</button>
-                                        <button onclick="declineFriendRequestFrom('${r.username}')" style="padding: 2px 10px; background: #d50000; border: none; border-radius: 4px; color: #fff; cursor: pointer;">❌</button>
-                                    </div>
-                                </div>
-                            `;
-                    });
-                    list.innerHTML = html;
-                })
-                .catch(err => {
-                    list.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${err}</span>`;
-                });
-        }
-
         function acceptFriendRequestFrom(fromUser) {
             if (!connection) return;
             connection.invoke('AcceptFriendRequest', fromUser)
@@ -552,9 +688,64 @@
                 .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
         }
 
-        function getOnlineUsers() {
-            if (connection && connection.state === signalR.HubConnectionState.Connected) {
-                connection.invoke('GetOnlineUsers');
+        async function getFriendsList() {
+            const list = document.getElementById('friendsList');
+            list.style.display = 'block';
+            list.innerHTML = '<span style="color: #666;">Загрузка...</span>';
+
+            try {
+                const response = await fetch('/friends', {
+                    headers: { 'Authorization': 'Bearer ' + localStorage.getItem('jwt_token') }
+                });
+                const data = await response.json();
+                if (data.length === 0) {
+                    list.innerHTML = '<span style="color: #666;">🤷 Нет друзей</span>';
+                    return;
+                }
+                let html = '';
+                data.forEach(f => {
+                    html += `
+                            <div class="friend-item">
+                                <span><span class="online-dot ${f.isOnline ? 'online' : 'offline'}"></span> ${f.username}</span>
+                                <span style="color: #666; font-size: 12px;">${f.isOnline ? '🟢 онлайн' : '⚪ офлайн'}</span>
+                            </div>
+                        `;
+                });
+                list.innerHTML = html;
+            } catch (error) {
+                list.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${error.message}</span>`;
+            }
+        }
+
+        async function getFriendRequests() {
+            const list = document.getElementById('requestsList');
+            list.style.display = 'block';
+            list.innerHTML = '<span style="color: #666;">Загрузка...</span>';
+
+            try {
+                const response = await fetch('/friends/requests', {
+                    headers: { 'Authorization': 'Bearer ' + localStorage.getItem('jwt_token') }
+                });
+                const data = await response.json();
+                if (data.length === 0) {
+                    list.innerHTML = '<span style="color: #666;">📭 Нет входящих заявок</span>';
+                    return;
+                }
+                let html = '';
+                data.forEach(r => {
+                    html += `
+                            <div class="request-item">
+                                <span>📨 <strong>${r.username}</strong></span>
+                                <div>
+                                    <button onclick="acceptFriendRequestFrom('${r.username}')" class="btn-success" style="padding: 2px 10px; border: none; border-radius: 4px; color: #fff; cursor: pointer;">✅</button>
+                                    <button onclick="declineFriendRequestFrom('${r.username}')" class="btn-danger" style="padding: 2px 10px; border: none; border-radius: 4px; color: #fff; cursor: pointer;">❌</button>
+                                </div>
+                            </div>
+                        `;
+                });
+                list.innerHTML = html;
+            } catch (error) {
+                list.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${error.message}</span>`;
             }
         }
 
@@ -562,13 +753,111 @@
         // ===== ПОСТЫ =====
         // ============================================================
 
-        function sendPost() {
+        async function createPost() {
             const content = document.getElementById('postContent').value.trim();
-            if (!content || !connection) return;
-            connection.invoke('SendNewPost', { content: content })
-                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
-            document.getElementById('postContent').value = '';
+            const imageFile = document.getElementById('postImage').files[0];
+            const videoFile = document.getElementById('postVideo').files[0];
+
+            if (!content && !imageFile && !videoFile) {
+                addLog('❌ Добавьте текст или файл', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            if (content) formData.append('content', content);
+            if (imageFile) formData.append('image', imageFile);
+            if (videoFile) formData.append('video', videoFile);
+
+            try {
+                const response = await fetch('/posts', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + localStorage.getItem('jwt_token')
+                    },
+                    body: formData
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    addLog(`✅ Пост опубликован! ID: ${data.id}`, 'success');
+                    document.getElementById('postContent').value = '';
+                    document.getElementById('postImage').value = '';
+                    document.getElementById('postVideo').value = '';
+                    document.getElementById('postImagePreview').innerHTML = '';
+                    getPosts();
+                } else {
+                    addLog(`❌ ${data.message || 'Ошибка публикации'}`, 'error');
+                }
+            } catch (error) {
+                addLog(`❌ Ошибка: ${error.message}`, 'error');
+            }
         }
+
+        async function getPosts() {
+            const container = document.getElementById('postsList');
+            container.innerHTML = '<span style="color: #666;">Загрузка...</span>';
+
+            try {
+                const response = await fetch('/posts', {
+                    headers: { 'Authorization': 'Bearer ' + localStorage.getItem('jwt_token') }
+                });
+                const data = await response.json();
+                if (data.length === 0) {
+                    container.innerHTML = '<span style="color: #666;">📭 Нет постов</span>';
+                    return;
+                }
+                let html = '';
+                data.forEach(p => {
+                    html += `
+                            <div style="padding: 8px; border-bottom: 1px solid #111;">
+                                <strong>${p.username}</strong>: ${p.content || '📎'}\n
+                                ${p.image ? `<img src="${p.image}" style="max-height: 80px; border-radius: 4px; margin-top: 4px;">` : ''}\n
+                                ${p.video ? `<video src="${p.video}" style="max-height: 80px; border-radius: 4px; margin-top: 4px;" controls></video>` : ''}\n
+                                <span style="color: #666; font-size: 11px;">❤️ ${p.likeCount || 0} 💬 ${p.commentCount || 0} | ${new Date(p.createTime).toLocaleTimeString()}</span>
+                            </div>
+                        `;
+                });
+                container.innerHTML = html;
+            } catch (error) {
+                container.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${error.message}</span>`;
+            }
+        }
+
+        async function getPostById() {
+            const id = document.getElementById('getPostId').value.trim();
+            if (!id) {
+                addLog('❌ Введите ID поста', 'error');
+                return;
+            }
+            const container = document.getElementById('postsList');
+            container.innerHTML = '<span style="color: #666;">Загрузка...</span>';
+
+            try {
+                const response = await fetch(`/posts/${id}`, {
+                    headers: { 'Authorization': 'Bearer ' + localStorage.getItem('jwt_token') }
+                });
+                if (!response.ok) {
+                    container.innerHTML = '<span style="color: #ff4444;">❌ Пост не найден</span>';
+                    return;
+                }
+                const p = await response.json();
+                container.innerHTML = `
+                        <div style="padding: 8px;">
+                            <strong>${p.username}</strong>: ${p.content || '📎'}\n
+                            ${p.image ? `<img src="${p.image}" style="max-height: 150px; border-radius: 4px; margin-top: 4px;">` : ''}\n
+                            ${p.video ? `<video src="${p.video}" style="max-height: 150px; border-radius: 4px; margin-top: 4px;" controls></video>` : ''}\n
+                            <span style="color: #666; font-size: 11px;">❤️ ${p.likeCount || 0} 💬 ${p.commentCount || 0} | ${new Date(p.createTime).toLocaleTimeString()}</span>
+                            <div style="margin-top: 4px; font-size: 11px; color: #666;">ID: ${p.id}</div>
+                        </div>
+                    `;
+            } catch (error) {
+                container.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${error.message}</span>`;
+            }
+        }
+
+        // ============================================================
+        // ===== ЛАЙКИ И РЕАКЦИИ =====
+        // ============================================================
 
         function sendLike() {
             const postId = parseInt(document.getElementById('likePostId').value);
@@ -583,6 +872,10 @@
             connection.invoke('ReactToPost', postId, emoji)
                 .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
         }
+
+        // ============================================================
+        // ===== КОММЕНТАРИИ =====
+        // ============================================================
 
         function sendComment() {
             const postId = parseInt(document.getElementById('commentPostId').value);
@@ -601,8 +894,6 @@
             const receiver = document.getElementById('messageReceiver').value.trim();
             const content = document.getElementById('messageContent').value.trim();
 
-            console.log(`📨 Отправка: receiver=${receiver}, content=${content}`);
-
             if (!receiver || !content) {
                 addLog('❌ Введите получателя и текст', 'error');
                 return;
@@ -615,13 +906,9 @@
 
             connection.invoke('SendMessage', receiver, content)
                 .then(() => {
-                    console.log('✅ Сообщение отправлено');
                     addLog(`✅ Сообщение отправлено ${receiver}`, 'message');
                 })
-                .catch(err => {
-                    console.error('❌ Ошибка:', err);
-                    addLog(`❌ Ошибка: ${err}`, 'error');
-                });
+                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
 
             document.getElementById('messageContent').value = '';
         }
@@ -671,6 +958,5 @@
 
         console.log('🧪 CheburChat SignalR Test готов!');
     </script>
-
 </body>
 </html>

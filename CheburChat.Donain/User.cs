@@ -7,7 +7,7 @@
         public string? Bio { get; set; }
         public string? Avatar { get; set; }
         public string? City { get; set; }
-        public string PasswordHash { get; set; } = string.Empty; // ← ДОБАВЬТЕ
+        public string PasswordHash { get; set; } = string.Empty;
         public DateTime? LastSeen { get; set; }
     }
 }

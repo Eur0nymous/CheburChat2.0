@@ -35,6 +35,7 @@ builder.Services.AddScoped<PostService>();
 builder.Services.AddScoped<FriendService>();
 builder.Services.AddScoped<MessageService>();
 builder.Services.AddScoped<JwtService>();
+builder.Services.AddScoped<FileService>();
 
 // ============================================================
 // ===== JWT АУТЕНТИФИКАЦИЯ =====
@@ -263,12 +264,84 @@ app.MapDelete("/users/{id}", async (UserService userService, int id) =>
 });
 
 // ============================================================
-// ===== POST ENDPOINTS =====
+// ===== PROFILE ENDPOINT (multipart/form-data) =====
 // ============================================================
 
-app.MapPost("/posts", async (PostService postService, CreatePostDto dto, HttpContext http) =>
+app.MapPost("/profile/update", async (UserService userService, HttpContext http) =>
 {
     var username = http.User?.Identity?.Name ?? "Anonymous";
+    if (string.IsNullOrEmpty(username))
+        return Results.Unauthorized();
+
+    var user = await userService.GetUserByUsernameAsync(username);
+    if (user == null)
+        return Results.NotFound("Пользователь не найден");
+
+    var form = await http.Request.ReadFormAsync();
+    var bio = form["bio"].ToString();
+    var city = form["city"].ToString();
+    var avatarFile = form.Files.FirstOrDefault(f => f.Name == "avatar");
+
+    var fileService = http.RequestServices.GetRequiredService<FileService>();
+
+    if (!string.IsNullOrEmpty(user.Avatar))
+    {
+        fileService.DeleteFile(user.Avatar);
+    }
+
+    string? avatarPath = null;
+    if (avatarFile != null && fileService.IsValidImage(avatarFile))
+    {
+        avatarPath = await fileService.SaveFileAsync(avatarFile, "avatars");
+    }
+
+    user.Bio = bio ?? user.Bio;
+    user.City = city ?? user.City;
+    if (avatarPath != null)
+        user.Avatar = avatarPath;
+
+    await userService.UpdateUserAsync(user);
+
+    return Results.Ok(new { message = "Профиль обновлён", avatar = user.Avatar });
+}).RequireAuthorization();
+
+// ============================================================
+// ===== POST ENDPOINTS (multipart/form-data) =====
+// ============================================================
+
+app.MapPost("/posts", async (PostService postService, HttpContext http) =>
+{
+    var username = http.User?.Identity?.Name ?? "Anonymous";
+    if (string.IsNullOrEmpty(username))
+        return Results.Unauthorized();
+
+    var form = await http.Request.ReadFormAsync();
+    var content = form["content"].ToString();
+    var imageFile = form.Files.FirstOrDefault(f => f.Name == "image");
+    var videoFile = form.Files.FirstOrDefault(f => f.Name == "video");
+
+    var fileService = http.RequestServices.GetRequiredService<FileService>();
+
+    string? imagePath = null;
+    string? videoPath = null;
+
+    if (imageFile != null && fileService.IsValidImage(imageFile))
+    {
+        imagePath = await fileService.SaveFileAsync(imageFile, "images");
+    }
+
+    if (videoFile != null && fileService.IsValidVideo(videoFile))
+    {
+        videoPath = await fileService.SaveFileAsync(videoFile, "videos");
+    }
+
+    var dto = new CreatePostDto
+    {
+        Content = content ?? string.Empty,
+        Image = imagePath,
+        Video = videoPath
+    };
+
     try
     {
         var result = await postService.CreatePostAsync(username, dto);
@@ -336,7 +409,7 @@ app.MapPost("/posts/{id}/react", async (PostService postService, int id, Reactio
     return Results.Ok(new { reactions });
 }).RequireAuthorization();
 
-app.MapPost("/posts/{id}/comment", async (PostService postService, int id, string content, HttpContext http) =>
+app.MapPost("/posts/{id}/comment", async (PostService postService, int id, HttpContext http, string content) =>
 {
     var username = http.User?.Identity?.Name ?? "Anonymous";
     var comment = await postService.AddCommentAsync(id, username, content);
@@ -427,15 +500,21 @@ app.MapDelete("/friends/{username}", async (FriendService friendService, string 
 app.MapGet("/friends", async (FriendService friendService, HttpContext http) =>
 {
     var username = http.User?.Identity?.Name ?? "Anonymous";
+    if (string.IsNullOrEmpty(username))
+        return Results.Ok(new List<FriendResponseDto>());
+
     var friends = await friendService.GetFriendsAsync(username);
-    return Results.Ok(friends);
+    return Results.Ok(friends ?? new List<FriendResponseDto>());
 }).RequireAuthorization();
 
 app.MapGet("/friends/requests", async (FriendService friendService, HttpContext http) =>
 {
     var username = http.User?.Identity?.Name ?? "Anonymous";
+    if (string.IsNullOrEmpty(username))
+        return Results.Ok(new List<FriendRequestDto>());
+
     var requests = await friendService.GetIncomingRequestsAsync(username);
-    return Results.Ok(requests);
+    return Results.Ok(requests ?? new List<FriendRequestDto>());
 }).RequireAuthorization();
 
 // ============================================================
@@ -490,6 +569,34 @@ app.MapPut("/messages/{id}", async (MessageService messageService, int id, HttpC
     var result = await messageService.EditMessageAsync(id, username, content);
     return result is not null ? Results.Ok(result) : Results.NotFound();
 }).RequireAuthorization();
+
+// ============================================================
+// ===== UPLOAD ENDPOINT (для получения файлов) =====
+// ============================================================
+
+app.MapGet("/uploads/{**path}", async (string path) =>
+{
+    var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", path);
+    if (!File.Exists(filePath))
+        return Results.NotFound();
+
+    var extension = Path.GetExtension(filePath).ToLowerInvariant();
+    var contentType = extension switch
+    {
+        ".jpg" or ".jpeg" => "image/jpeg",
+        ".png" => "image/png",
+        ".gif" => "image/gif",
+        ".webp" => "image/webp",
+        ".mp4" => "video/mp4",
+        ".webm" => "video/webm",
+        ".mp3" => "audio/mpeg",
+        ".wav" => "audio/wav",
+        ".ogg" => "audio/ogg",
+        _ => "application/octet-stream"
+    };
+
+    return Results.File(filePath, contentType);
+});
 
 // ============================================================
 // ===== SIGNALR HUB =====
