@@ -8,6 +8,16 @@ namespace CheburChat.Persistence
     public class ChChatDbContext : DbContext, IChChatDbContext
     {
         public DbSet<User> Users { get; set; } = null!;
+        public DbSet<Post> Posts { get; set; } = null!;
+        public DbSet<Comment> Comments { get; set; } = null!;
+        public DbSet<Like> Likes { get; set; } = null!;
+        public DbSet<Reaction> Reactions { get; set; } = null!;
+        public DbSet<Friend> Friends { get; set; } = null!;
+        public DbSet<Message> Messages { get; set; } = null!;
+        public DbSet<GroupChat> GroupChats { get; set; } = null!;
+        public DbSet<GroupMember> GroupMembers { get; set; } = null!;
+        public DbSet<GroupMessage> GroupMessages { get; set; } = null!;
+        public DbSet<Notification> Notifications { get; set; } = null!;
 
         public ChChatDbContext(DbContextOptions<ChChatDbContext> options)
             : base(options) { }
@@ -15,6 +25,17 @@ namespace CheburChat.Persistence
         protected override void OnModelCreating(ModelBuilder builder)
         {
             builder.ApplyConfiguration(new UserConfig());
+            builder.ApplyConfiguration(new PostConfig());
+            builder.ApplyConfiguration(new CommentConfig());
+            builder.ApplyConfiguration(new LikeConfig());
+            builder.ApplyConfiguration(new ReactionConfig());
+            builder.ApplyConfiguration(new FriendConfig());
+            builder.ApplyConfiguration(new MessageConfig());
+            builder.ApplyConfiguration(new GroupChatConfig());
+            builder.ApplyConfiguration(new GroupMemberConfig());
+            builder.ApplyConfiguration(new GroupMessageConfig());
+            builder.ApplyConfiguration(new NotificationConfig());
+
             base.OnModelCreating(builder);
         }
 

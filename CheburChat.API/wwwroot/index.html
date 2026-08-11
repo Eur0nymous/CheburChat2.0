@@ -1,0 +1,676 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <title>CheburChat - SignalR Test</title>
+    <meta charset="UTF-8">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js">
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 20px;
+            background: #0a0a0a;
+            color: #fff;
+        }
+
+        h1 {
+            font-size: 28px;
+            margin-bottom: 24px;
+            background: linear-gradient(135deg, #ff2e2e, #cc0000);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .section {
+            background: #111;
+            border: 1px solid #222;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+            .section h2 {
+                color: #ff2e2e;
+                font-size: 16px;
+                margin-bottom: 12px;
+            }
+
+        .flex {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        input {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #333;
+            background: #1a1a1a;
+            color: #fff;
+            font-size: 14px;
+            flex: 1;
+            min-width: 80px;
+        }
+
+            input:focus {
+                outline: none;
+                border-color: #ff2e2e;
+            }
+
+        .btn {
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: none;
+            background: #ff2e2e;
+            color: #fff;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: 0.2s;
+            white-space: nowrap;
+        }
+
+            .btn:hover {
+                background: #ff5555;
+                transform: scale(1.02);
+            }
+
+        .btn-secondary {
+            background: #333;
+        }
+
+            .btn-secondary:hover {
+                background: #444;
+            }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+            .badge.online {
+                background: rgba(0, 255, 136, 0.2);
+                color: #00ff88;
+            }
+
+            .badge.offline {
+                background: rgba(255, 46, 46, 0.2);
+                color: #ff2e2e;
+            }
+
+        .logs {
+            max-height: 350px;
+            overflow-y: auto;
+            background: #0a0a0a;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 13px;
+            font-family: 'Consolas', monospace;
+            border: 1px solid #1a1a1a;
+        }
+
+        .log-entry {
+            padding: 3px 0;
+            border-bottom: 1px solid #111;
+            word-break: break-word;
+        }
+
+            .log-entry:last-child {
+                border-bottom: none;
+            }
+
+        .online {
+            color: #00ff88;
+        }
+
+        .offline {
+            color: #ff4444;
+        }
+
+        .message {
+            color: #ffaa00;
+        }
+
+        .post {
+            color: #44aaff;
+        }
+
+        .comment {
+            color: #aa66ff;
+        }
+
+        .typing {
+            color: #66ccff;
+            font-style: italic;
+        }
+
+        .friend {
+            color: #ff6b6b;
+        }
+
+        .error {
+            color: #ff4444;
+        }
+
+        #authStatus {
+            font-size: 13px;
+            color: #666;
+            margin-top: 6px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🧪 CheburChat — SignalR Тест</h1>
+
+    <!-- ===== АУТЕНТИФИКАЦИЯ ===== -->
+    <div class="section">
+        <h2>🔑 Аутентификация</h2>
+        <div class="flex">
+            <input type="text" id="loginUsername" placeholder="Логин" style="flex: 1;">
+            <input type="password" id="loginPassword" placeholder="Пароль" style="flex: 1;">
+            <button onclick="login()" class="btn">🔑 Войти</button>
+            <button onclick="register()" class="btn-secondary">📝 Регистрация</button>
+        </div>
+        <div id="authStatus">Войдите или зарегистрируйтесь</div>
+    </div>
+
+    <!-- ===== ПОДКЛЮЧЕНИЕ ===== -->
+    <div class="section">
+        <h2>🔌 Подключение</h2>
+        <div class="flex">
+            <input type="text" id="username" placeholder="Имя" style="flex: 1;">
+            <button onclick="connect()" class="btn">✅ Подключиться</button>
+            <button onclick="disconnect()" class="btn-secondary">❌ Отключиться</button>
+        </div>
+        <div style="margin-top: 8px;">
+            <span class="badge offline" id="status-badge">🔴 Отключён</span>
+            <span id="connection-id" style="color: #666; font-size: 13px; margin-left: 10px;"></span>
+        </div>
+        <div style="margin-top: 8px; font-size: 14px;">
+            👥 Онлайн: <span id="online-list">—</span>
+        </div>
+    </div>
+
+    <!-- ===== ДРУЗЬЯ ===== -->
+    <div class="section">
+        <h2>👥 Друзья</h2>
+        <div class="flex">
+            <input type="text" id="friendUsername" placeholder="Имя пользователя" style="flex: 1;">
+            <button onclick="sendFriendRequest()" class="btn">📨 Отправить заявку</button>
+        </div>
+        <div class="flex" style="margin-top: 6px;">
+            <button onclick="getFriendsList()" class="btn-secondary">📋 Список друзей</button>
+            <button onclick="getFriendRequests()" class="btn-secondary">📨 Входящие заявки</button>
+        </div>
+        <div id="friendsList" class="friends-list" style="display: none; margin-top: 10px; padding: 10px; background: #0a0a0a; border-radius: 8px; border: 1px solid #1a1a1a; font-size: 14px;">
+            <span style="color: #666;">Загрузите список друзей</span>
+        </div>
+        <div id="requestsList" class="requests-list" style="display: none; margin-top: 10px; padding: 10px; background: #0a0a0a; border-radius: 8px; border: 1px solid #1a1a1a; font-size: 14px;">
+            <span style="color: #666;">Загрузите входящие заявки</span>
+        </div>
+    </div>
+
+    <!-- ===== ПОСТЫ ===== -->
+    <div class="section">
+        <h2>📝 Посты</h2>
+        <div class="flex">
+            <input type="text" id="postContent" placeholder="Текст поста" style="flex: 1;">
+            <button onclick="sendPost()" class="btn">📤 Опубликовать</button>
+        </div>
+        <div class="flex" style="margin-top: 6px;">
+            <input type="number" id="likePostId" placeholder="ID поста" style="width: 120px;">
+            <button onclick="sendLike()" class="btn-secondary">❤️ Лайк</button>
+            <button onclick="sendReaction('❤️')" class="btn-secondary">❤️</button>
+            <button onclick="sendReaction('🔥')" class="btn-secondary">🔥</button>
+            <button onclick="sendReaction('😂')" class="btn-secondary">😂</button>
+            <button onclick="sendReaction('😢')" class="btn-secondary">😢</button>
+            <button onclick="sendReaction('😡')" class="btn-secondary">😡</button>
+        </div>
+        <div class="flex" style="margin-top: 6px;">
+            <input type="number" id="commentPostId" placeholder="ID поста" style="width: 120px;">
+            <input type="text" id="commentContent" placeholder="Текст комментария" style="flex: 1;">
+            <button onclick="sendComment()" class="btn-secondary">💬 Отправить</button>
+        </div>
+    </div>
+
+    <!-- ===== СООБЩЕНИЯ ===== -->
+    <div class="section">
+        <h2>💌 Сообщения</h2>
+        <div class="flex">
+            <input type="text" id="messageReceiver" placeholder="Кому" style="width: 150px;">
+            <input type="text" id="messageContent" placeholder="Текст" style="flex: 1;">
+            <button onclick="sendMessage()" class="btn">📤 Отправить</button>
+        </div>
+        <div class="flex" style="margin-top: 6px;">
+            <button onclick="sendTyping(true)" class="btn-secondary">✍️ Печатает...</button>
+            <button onclick="sendTyping(false)" class="btn-secondary">⏹️ Перестал печатать</button>
+            <button onclick="markRead()" class="btn-secondary">📖 Отметить прочитанными</button>
+        </div>
+    </div>
+
+    <!-- ===== ЛОГ ===== -->
+    <div class="section">
+        <h2>📋 Лог событий</h2>
+        <button onclick="clearLogs()" class="btn-secondary" style="margin-bottom: 10px;">🗑️ Очистить</button>
+        <div class="logs" id="logContainer">
+            <div class="log-entry" style="color: #666;">Ожидание подключения...</div>
+        </div>
+    </div>
+
+    <script>
+        let connection = null;
+
+        // ============================================================
+        // ===== АУТЕНТИФИКАЦИЯ =====
+        // ============================================================
+
+        async function login() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+
+            if (!username || !password) {
+                alert('Введите логин и пароль');
+                return;
+            }
+
+            try {
+                const response = await fetch('/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userName: username, password: password })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Ошибка входа');
+                }
+
+                const data = await response.json();
+                localStorage.setItem('jwt_token', data.token);
+                document.getElementById('authStatus').innerHTML = `✅ Вход выполнен как <strong>${data.userName}</strong>`;
+                document.getElementById('username').value = data.userName;
+
+                addLog(`✅ Вход выполнен: ${data.userName}`, 'online');
+
+                setTimeout(connect, 500);
+            } catch (error) {
+                addLog(`❌ Ошибка входа: ${error.message}`, 'error');
+                alert(`Ошибка: ${error.message}`);
+            }
+        }
+
+        async function register() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+
+            if (!username || !password) {
+                alert('Введите логин и пароль');
+                return;
+            }
+
+            try {
+                const response = await fetch('/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userName: username, password: password })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Ошибка регистрации');
+                }
+
+                const data = await response.json();
+                document.getElementById('authStatus').innerHTML = `✅ Зарегистрирован: ${data.userName}`;
+                addLog(`✅ Зарегистрирован: ${data.userName}`, 'online');
+                alert('Регистрация успешна! Теперь войдите.');
+            } catch (error) {
+                addLog(`❌ Ошибка регистрации: ${error.message}`, 'error');
+                alert(`Ошибка: ${error.message}`);
+            }
+        }
+
+        // ============================================================
+        // ===== ПОДКЛЮЧЕНИЕ =====
+        // ============================================================
+
+        function connect() {
+            const username = document.getElementById('username').value.trim();
+            if (!username) { alert('Введите имя!'); return; }
+
+            const token = localStorage.getItem('jwt_token');
+            if (!token) {
+                addLog('❌ Сначала выполните логин!', 'error');
+                alert('Сначала выполните логин через форму выше');
+                return;
+            }
+
+            if (connection) {
+                connection.stop();
+                connection = null;
+            }
+
+            connection = new signalR.HubConnectionBuilder()
+                .withUrl("/chathub", {
+                    accessTokenFactory: () => token
+                })
+                .withAutomaticReconnect()
+                .build();
+
+            // ===== СОБЫТИЯ =====
+            connection.on('NewFriendRequest', (data) => {
+                addLog(`📨 <strong>${data.FromUser}</strong> хочет добавить вас в друзья!`, 'friend');
+            });
+
+            connection.on('FriendRequestSent', (data) => {
+                addLog(`✅ ${data.Message}`, 'online');
+            });
+
+            connection.on('FriendRequestAccepted', (data) => {
+                addLog(`🎉 ${data.Message}`, 'online');
+                getFriendsList();
+            });
+
+            connection.on('FriendRequestDeclined', (data) => {
+                addLog(`❌ ${data.Message}`, 'offline');
+            });
+
+            connection.on('FriendRemoved', (data) => {
+                addLog(`🗑️ ${data.Message}`, 'offline');
+                getFriendsList();
+            });
+
+            connection.on('NewPost', (post) => {
+                addLog(`📝 <strong>${post.username}</strong>: ${post.content}`, 'post');
+            });
+
+            connection.on('PostLiked', (data) => {
+                addLog(`❤️ <strong>${data.username}</strong> лайкнул пост #${data.postId} (${data.likeCount}❤️)`, 'message');
+            });
+
+            connection.on('PostReacted', (data) => {
+                addLog(`😊 <strong>${data.username}</strong> поставил ${data.userReaction} на пост #${data.postId}`, 'message');
+            });
+
+            connection.on('NewComment', (data) => {
+                addLog(`💬 <strong>${data.comment.username}</strong> к посту #${data.postId}: ${data.comment.content}`, 'comment');
+            });
+
+            connection.on('NewMessage', (message) => {
+                addLog(`💌 <strong>${message.sender}</strong> → ${message.receiver}: ${message.content}`, 'message');
+            });
+
+            connection.on('MessageSent', (message) => {
+                addLog(`✅ Сообщение доставлено: ${message.content}`, 'message');
+            });
+
+            connection.on('UserTyping', (data) => {
+                addLog(`✍️ <strong>${data.username}</strong> ${data.isTyping ? 'печатает...' : 'перестал печатать'}`, 'typing');
+            });
+
+            connection.on('UserOnline', (username) => {
+                addLog(`🟢 <strong>${username}</strong> вошёл в сеть`, 'online');
+                getOnlineUsers();
+            });
+
+            connection.on('UserOffline', (username) => {
+                addLog(`🔴 <strong>${username}</strong> вышел из сети`, 'offline');
+                getOnlineUsers();
+            });
+
+            connection.on('OnlineUsers', (users) => {
+                document.getElementById('online-list').textContent = users.length ? users.join(', ') : '—';
+            });
+
+            connection.on('MessagesRead', (data) => {
+                addLog(`📖 <strong>${data.friend}</strong> прочитал сообщения`, 'message');
+            });
+
+            connection.on('Error', (error) => {
+                addLog(`❌ Ошибка: ${error}`, 'error');
+            });
+
+            // ===== ПОДКЛЮЧЕНИЕ =====
+            connection.start()
+                .then(() => {
+                    document.getElementById('status-badge').className = 'badge online';
+                    document.getElementById('status-badge').textContent = '🟢 Онлайн';
+                    addLog('✅ Подключено к SignalR с JWT!', 'online');
+                    getOnlineUsers();
+                })
+                .catch(err => {
+                    addLog(`❌ Ошибка подключения: ${err.message || err}`, 'error');
+                });
+        }
+
+        function disconnect() {
+            if (connection) {
+                connection.stop();
+                connection = null;
+                document.getElementById('status-badge').className = 'badge offline';
+                document.getElementById('status-badge').textContent = '🔴 Отключён';
+                addLog('❌ Отключено', 'offline');
+                document.getElementById('online-list').textContent = '—';
+            }
+        }
+
+        // ============================================================
+        // ===== ДРУЗЬЯ =====
+        // ============================================================
+
+        function sendFriendRequest() {
+            const username = document.getElementById('friendUsername').value.trim();
+            if (!username || !connection) {
+                addLog('❌ Введите имя пользователя', 'error');
+                return;
+            }
+            connection.invoke('SendFriendRequest', username)
+                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
+        }
+
+        function getFriendsList() {
+            const list = document.getElementById('friendsList');
+            list.style.display = 'block';
+            list.innerHTML = '<span style="color: #666;">Загрузка...</span>';
+
+            fetch('/friends')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.length === 0) {
+                        list.innerHTML = '<span style="color: #666;">🤷 Нет друзей</span>';
+                        return;
+                    }
+                    let html = '';
+                    data.forEach(f => {
+                        html += `
+                                <div class="friend-item" style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #111;">
+                                    <span>${f.username}</span>
+                                    <span style="color: #666; font-size: 12px;">${f.isOnline ? '🟢 онлайн' : '⚪ офлайн'}</span>
+                                </div>
+                            `;
+                    });
+                    list.innerHTML = html;
+                })
+                .catch(err => {
+                    list.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${err}</span>`;
+                });
+        }
+
+        function getFriendRequests() {
+            const list = document.getElementById('requestsList');
+            list.style.display = 'block';
+            list.innerHTML = '<span style="color: #666;">Загрузка...</span>';
+
+            fetch('/friends/requests')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.length === 0) {
+                        list.innerHTML = '<span style="color: #666;">📭 Нет входящих заявок</span>';
+                        return;
+                    }
+                    let html = '';
+                    data.forEach(r => {
+                        html += `
+                                <div class="request-item" style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #111;">
+                                    <span>📨 <strong>${r.username}</strong></span>
+                                    <div>
+                                        <button onclick="acceptFriendRequestFrom('${r.username}')" style="padding: 2px 10px; background: #00c853; border: none; border-radius: 4px; color: #fff; cursor: pointer;">✅</button>
+                                        <button onclick="declineFriendRequestFrom('${r.username}')" style="padding: 2px 10px; background: #d50000; border: none; border-radius: 4px; color: #fff; cursor: pointer;">❌</button>
+                                    </div>
+                                </div>
+                            `;
+                    });
+                    list.innerHTML = html;
+                })
+                .catch(err => {
+                    list.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${err}</span>`;
+                });
+        }
+
+        function acceptFriendRequestFrom(fromUser) {
+            if (!connection) return;
+            connection.invoke('AcceptFriendRequest', fromUser)
+                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
+        }
+
+        function declineFriendRequestFrom(fromUser) {
+            if (!connection) return;
+            connection.invoke('DeclineFriendRequest', fromUser)
+                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
+        }
+
+        function getOnlineUsers() {
+            if (connection && connection.state === signalR.HubConnectionState.Connected) {
+                connection.invoke('GetOnlineUsers');
+            }
+        }
+
+        // ============================================================
+        // ===== ПОСТЫ =====
+        // ============================================================
+
+        function sendPost() {
+            const content = document.getElementById('postContent').value.trim();
+            if (!content || !connection) return;
+            connection.invoke('SendNewPost', { content: content })
+                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
+            document.getElementById('postContent').value = '';
+        }
+
+        function sendLike() {
+            const postId = parseInt(document.getElementById('likePostId').value);
+            if (!postId || !connection) return;
+            connection.invoke('LikePost', postId)
+                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
+        }
+
+        function sendReaction(emoji) {
+            const postId = parseInt(document.getElementById('likePostId').value);
+            if (!postId || !connection) return;
+            connection.invoke('ReactToPost', postId, emoji)
+                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
+        }
+
+        function sendComment() {
+            const postId = parseInt(document.getElementById('commentPostId').value);
+            const content = document.getElementById('commentContent').value.trim();
+            if (!postId || !content || !connection) return;
+            connection.invoke('SendComment', postId, content)
+                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
+            document.getElementById('commentContent').value = '';
+        }
+
+        // ============================================================
+        // ===== СООБЩЕНИЯ =====
+        // ============================================================
+
+        function sendMessage() {
+            const receiver = document.getElementById('messageReceiver').value.trim();
+            const content = document.getElementById('messageContent').value.trim();
+
+            console.log(`📨 Отправка: receiver=${receiver}, content=${content}`);
+
+            if (!receiver || !content) {
+                addLog('❌ Введите получателя и текст', 'error');
+                return;
+            }
+
+            if (!connection || connection.state !== signalR.HubConnectionState.Connected) {
+                addLog('❌ Нет подключения к SignalR', 'error');
+                return;
+            }
+
+            connection.invoke('SendMessage', receiver, content)
+                .then(() => {
+                    console.log('✅ Сообщение отправлено');
+                    addLog(`✅ Сообщение отправлено ${receiver}`, 'message');
+                })
+                .catch(err => {
+                    console.error('❌ Ошибка:', err);
+                    addLog(`❌ Ошибка: ${err}`, 'error');
+                });
+
+            document.getElementById('messageContent').value = '';
+        }
+
+        function sendTyping(isTyping) {
+            const receiver = document.getElementById('messageReceiver').value.trim();
+            if (!receiver || !connection) return;
+            connection.invoke('SendTyping', receiver, isTyping)
+                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
+        }
+
+        function markRead() {
+            const receiver = document.getElementById('messageReceiver').value.trim();
+            if (!receiver || !connection) return;
+            connection.invoke('MarkMessagesAsRead', receiver)
+                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
+        }
+
+        // ============================================================
+        // ===== ЛОГ =====
+        // ============================================================
+
+        function addLog(text, type = 'message') {
+            const container = document.getElementById('logContainer');
+            const div = document.createElement('div');
+            div.className = `log-entry ${type}`;
+            const time = new Date().toLocaleTimeString();
+            div.innerHTML = `[${time}] ${text}`;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById('logContainer').innerHTML = '<div class="log-entry" style="color: #666;">Лог очищен</div>';
+        }
+
+        // ============================================================
+        // ===== ИНИЦИАЛИЗАЦИЯ =====
+        // ============================================================
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const token = localStorage.getItem('jwt_token');
+            if (token) {
+                document.getElementById('authStatus').innerHTML = '✅ Токен найден. Введите имя и подключитесь.';
+            }
+        });
+
+        console.log('🧪 CheburChat SignalR Test готов!');
+    </script>
+
+</body>
+</html>

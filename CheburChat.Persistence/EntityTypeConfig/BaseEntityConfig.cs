@@ -11,6 +11,10 @@ namespace CheburChat.Persistence.EntityTypeConfig
         {
             builder.HasKey(entity => entity.Id);
             builder.HasIndex(entity => entity.Id).IsUnique();
+
+            // Для SQLite автоинкремент
+            builder.Property(entity => entity.Id)
+                .ValueGeneratedOnAdd();
         }
     }
 }

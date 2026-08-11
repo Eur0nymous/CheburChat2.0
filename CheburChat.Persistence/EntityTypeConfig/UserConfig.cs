@@ -10,12 +10,25 @@ namespace CheburChat.Persistence.EntityTypeConfig
         {
             base.Configure(builder);
 
-            builder.Property(user => user.UserName).HasMaxLength(25);
+            builder.Property(u => u.Id)
+                .ValueGeneratedOnAdd();
 
-            // ✅ Правильная настройка Email
+            builder.Property(user => user.UserName)
+                .HasMaxLength(25)
+                .IsRequired();
+
             builder.Property(user => user.Email)
-                .HasMaxLength(100) // ограничиваем длину
-                .IsRequired(false); // может быть null, но если заполнен - должен содержать @
+                .HasMaxLength(100);
+
+            builder.Property(user => user.Bio)
+                .HasMaxLength(500);
+
+            // ДОБАВЬТЕ ЭТО:
+            builder.Property(user => user.Avatar)
+                .HasMaxLength(200);
+
+            builder.Property(user => user.City)
+                .HasMaxLength(100);
         }
     }
 }
