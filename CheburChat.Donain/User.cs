@@ -12,11 +12,15 @@ namespace CheburChat.Donain
 
     public class Pivo : BaseEntity
     {
+<<<<<<< HEAD
         public string РУССКОЕНАЗВАНИЕ { get; set; }
 
         public void sas()
         {
             bool a; //aaa
         }
+=======
+        public str{ get; set; }
+>>>>>>> e17820f60253e60e654e39426087a10f4f71daee
     }
 }
