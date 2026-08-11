@@ -1,5 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using CheburChat.Donain;  // ← Убедитесь, что здесь Domain или Donain
+using CheburChat.Donain; 
 
 namespace CheburChat.Application.Interfaces
 {
