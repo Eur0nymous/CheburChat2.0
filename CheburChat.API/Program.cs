@@ -1,17 +1,18 @@
-using System.Text;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
 using CheburChat.API.Hubs;
+using CheburChat.Application.DTOs;
+using CheburChat.Application.DTOs.Group;
+using CheburChat.Application.DTOs.Post;
 using CheburChat.Application.Interfaces;
 using CheburChat.Application.Services;
 using CheburChat.Application.Validators;
-using CheburChat.Persistence;
 using CheburChat.Donain;
+using CheburChat.Persistence;
 using FluentValidation;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-using CheburChat.Application.DTOs;
-using CheburChat.Application.DTOs.Post;
+using Microsoft.IdentityModel.Tokens;
+using System.Security.Claims;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,6 +37,7 @@ builder.Services.AddScoped<FriendService>();
 builder.Services.AddScoped<MessageService>();
 builder.Services.AddScoped<JwtService>();
 builder.Services.AddScoped<FileService>();
+builder.Services.AddScoped<GroupService>();
 
 // ============================================================
 // ===== JWT АУТЕНТИФИКАЦИЯ =====
@@ -127,6 +129,23 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 var app = builder.Build();
+
+// ===== ГЛОБАЛЬНАЯ ОБРАБОТКА ОШИБОК =====
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"❌ ГЛОБАЛЬНАЯ ОШИБКА: {ex.Message}");
+        Console.WriteLine($"❌ СТЕК: {ex.StackTrace}");
+
+        context.Response.StatusCode = 500;
+        await context.Response.WriteAsJsonAsync(new { error = ex.Message, stack = ex.StackTrace });
+    }
+});
 
 // ============================================================
 // ===== STATIC FILES =====
@@ -269,40 +288,61 @@ app.MapDelete("/users/{id}", async (UserService userService, int id) =>
 
 app.MapPost("/profile/update", async (UserService userService, HttpContext http) =>
 {
-    var username = http.User?.Identity?.Name ?? "Anonymous";
-    if (string.IsNullOrEmpty(username))
-        return Results.Unauthorized();
-
-    var user = await userService.GetUserByUsernameAsync(username);
-    if (user == null)
-        return Results.NotFound("Пользователь не найден");
-
-    var form = await http.Request.ReadFormAsync();
-    var bio = form["bio"].ToString();
-    var city = form["city"].ToString();
-    var avatarFile = form.Files.FirstOrDefault(f => f.Name == "avatar");
-
-    var fileService = http.RequestServices.GetRequiredService<FileService>();
-
-    if (!string.IsNullOrEmpty(user.Avatar))
+    try
     {
-        fileService.DeleteFile(user.Avatar);
-    }
+        Console.WriteLine("📨 /profile/update вызван");
 
-    string? avatarPath = null;
-    if (avatarFile != null && fileService.IsValidImage(avatarFile))
+        var username = http.User?.Identity?.Name ?? "Anonymous";
+        Console.WriteLine($"👤 Пользователь: {username}");
+
+        if (string.IsNullOrEmpty(username))
+            return Results.Unauthorized();
+
+        var user = await userService.GetUserByUsernameAsync(username);
+        if (user == null)
+            return Results.NotFound("Пользователь не найден");
+
+        var form = await http.Request.ReadFormAsync();
+        Console.WriteLine($"📋 Form fields: {string.Join(", ", form.Keys)}");
+        Console.WriteLine($"📋 Files: {form.Files.Count}");
+
+        var bio = form["bio"].ToString();
+        var city = form["city"].ToString();
+        var avatarFile = form.Files.FirstOrDefault(f => f.Name == "avatar");
+
+        Console.WriteLine($"📄 bio: {bio}");
+        Console.WriteLine($"📄 city: {city}");
+        Console.WriteLine($"📄 avatarFile: {avatarFile?.FileName ?? "нет"}");
+
+        var fileService = http.RequestServices.GetRequiredService<FileService>();
+
+        if (!string.IsNullOrEmpty(user.Avatar))
+        {
+            fileService.DeleteFile(user.Avatar);
+        }
+
+        string? avatarPath = null;
+        if (avatarFile != null && fileService.IsValidImage(avatarFile))
+        {
+            avatarPath = await fileService.SaveFileAsync(avatarFile, "avatars");
+        }
+
+        user.Bio = bio ?? user.Bio;
+        user.City = city ?? user.City;
+        if (avatarPath != null)
+            user.Avatar = avatarPath;
+
+        await userService.UpdateUserAsync(user);
+
+        Console.WriteLine($"✅ Профиль обновлён для {username}");
+        return Results.Ok(new { message = "Профиль обновлён", avatar = user.Avatar });
+    }
+    catch (Exception ex)
     {
-        avatarPath = await fileService.SaveFileAsync(avatarFile, "avatars");
+        Console.WriteLine($"❌ ОШИБКА: {ex.Message}");
+        Console.WriteLine($"❌ СТЕК: {ex.StackTrace}");
+        return Results.BadRequest(new { error = ex.Message, stack = ex.StackTrace });
     }
-
-    user.Bio = bio ?? user.Bio;
-    user.City = city ?? user.City;
-    if (avatarPath != null)
-        user.Avatar = avatarPath;
-
-    await userService.UpdateUserAsync(user);
-
-    return Results.Ok(new { message = "Профиль обновлён", avatar = user.Avatar });
 }).RequireAuthorization();
 
 // ============================================================
@@ -597,6 +637,152 @@ app.MapGet("/uploads/{**path}", async (string path) =>
 
     return Results.File(filePath, contentType);
 });
+
+// ============================================================
+// ===== GROUP ENDPOINTS =====
+// ============================================================
+
+// POST /groups - создать группу
+app.MapPost("/groups", async (GroupService groupService, CreateGroupDto dto, HttpContext http) =>
+{
+    var username = http.User?.Identity?.Name ?? "Anonymous";
+    try
+    {
+        var result = await groupService.CreateGroupAsync(username, dto);
+        return Results.Created($"/groups/{result.Id}", result);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+}).RequireAuthorization();
+
+// GET /groups - получить все группы пользователя
+app.MapGet("/groups", async (GroupService groupService, HttpContext http) =>
+{
+    var username = http.User?.Identity?.Name ?? "Anonymous";
+    var groups = await groupService.GetUserGroupsAsync(username);
+    return Results.Ok(groups);
+}).RequireAuthorization();
+
+// GET /groups/{id} - получить группу по ID
+app.MapGet("/groups/{id}", async (GroupService groupService, int id, HttpContext http) =>
+{
+    var username = http.User?.Identity?.Name ?? "Anonymous";
+    try
+    {
+        var group = await groupService.GetGroupByIdAsync(id, username);
+        return group is not null ? Results.Ok(group) : Results.NotFound();
+    }
+    catch (UnauthorizedAccessException ex)
+    {
+        return Results.Forbid();
+    }
+}).RequireAuthorization();
+
+// GET /groups/{id}/members - получить участников группы
+app.MapGet("/groups/{id}/members", async (GroupService groupService, int id) =>
+{
+    var members = await groupService.GetGroupMembersAsync(id);
+    return Results.Ok(members);
+}).RequireAuthorization();
+
+// POST /groups/{id}/members - добавить участника
+app.MapPost("/groups/{id}/members", async (GroupService groupService, int id, HttpContext http, string username) =>
+{
+    var adder = http.User?.Identity?.Name ?? "Anonymous";
+    try
+    {
+        await groupService.AddMemberAsync(id, username, adder);
+        return Results.Ok(new { message = $"Пользователь {username} добавлен в группу" });
+    }
+    catch (Exception ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+}).RequireAuthorization();
+
+// POST /groups/{id}/leave - выйти из группы
+app.MapPost("/groups/{id}/leave", async (GroupService groupService, int id, HttpContext http) =>
+{
+    var username = http.User?.Identity?.Name ?? "Anonymous";
+    try
+    {
+        await groupService.LeaveGroupAsync(id, username);
+        return Results.Ok(new { message = "Вы вышли из группы" });
+    }
+    catch (Exception ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+}).RequireAuthorization();
+
+// POST /groups/messages - отправить сообщение в группу
+app.MapPost("/groups/messages", async (GroupService groupService, SendGroupMessageDto dto, HttpContext http) =>
+{
+    var username = http.User?.Identity?.Name ?? "Anonymous";
+    try
+    {
+        var result = await groupService.SendGroupMessageAsync(dto.GroupId, username, dto.Content, dto.ReplyTo);
+        return Results.Created($"/groups/messages/{result.Id}", result);
+    }
+    catch (Exception ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+}).RequireAuthorization();
+
+// GET /groups/{id}/messages - получить сообщения группы
+app.MapGet("/groups/{id}/messages", async (GroupService groupService, int id, HttpContext http) =>
+{
+    var username = http.User?.Identity?.Name ?? "Anonymous";
+    try
+    {
+        var messages = await groupService.GetGroupMessagesAsync(id, username);
+        return Results.Ok(messages);
+    }
+    catch (Exception ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+}).RequireAuthorization();
+
+// ============================================================
+// ===== VOICE MESSAGE ENDPOINT =====
+// ============================================================
+
+app.MapPost("/messages/voice", async (MessageService messageService, HttpContext http) =>
+{
+    var username = http.User?.Identity?.Name ?? "Anonymous";
+    if (string.IsNullOrEmpty(username))
+        return Results.Unauthorized();
+
+    // Читаем form-data
+    var form = await http.Request.ReadFormAsync();
+    var receiver = form["receiver"].ToString();
+    var duration = int.TryParse(form["duration"].ToString(), out var d) ? d : 0;
+    var audioFile = form.Files.FirstOrDefault(f => f.Name == "audio");
+
+    if (string.IsNullOrEmpty(receiver))
+        return Results.BadRequest(new { error = "Получатель не указан" });
+
+    if (audioFile == null || audioFile.Length == 0)
+        return Results.BadRequest(new { error = "Аудиофайл не выбран" });
+
+    var fileService = http.RequestServices.GetRequiredService<FileService>();
+
+    // Проверяем, что это аудиофайл
+    if (!fileService.IsValidAudio(audioFile))
+        return Results.BadRequest(new { error = "Неподдерживаемый формат аудио" });
+
+    // Сохраняем файл
+    var audioPath = await fileService.SaveFileAsync(audioFile, "audio");
+
+    // Отправляем сообщение через MessageService
+    var message = await messageService.SendVoiceMessageAsync(username, receiver, audioPath, duration);
+
+    return Results.Created($"/messages/{message.Id}", message);
+}).RequireAuthorization();
 
 // ============================================================
 // ===== SIGNALR HUB =====

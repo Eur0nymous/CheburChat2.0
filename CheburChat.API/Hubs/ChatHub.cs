@@ -13,26 +13,45 @@ namespace CheburChat.API.Hubs
         private readonly PostService _postService;
         private readonly MessageService _messageService;
         private readonly FriendService _friendService;
+        private readonly GroupService _groupService;
+
         private static readonly Dictionary<string, string> _userConnections = new();
 
-        public ChatHub(PostService postService, MessageService messageService, FriendService friendService)
+        public ChatHub(PostService postService, MessageService messageService, FriendService friendService, GroupService groupService)
         {
             _postService = postService;
             _messageService = messageService;
             _friendService = friendService;
+            _groupService = groupService;
             _friendService.SetUserConnections(_userConnections);
         }
 
+        // ============================================================
+        // ===== ПОДКЛЮЧЕНИЕ / ОТКЛЮЧЕНИЕ =====
+        // ============================================================
+
         public override async Task OnConnectedAsync()
         {
-            var username = GetUsername();
-            if (!string.IsNullOrEmpty(username))
+            try
             {
-                _userConnections[username] = Context.ConnectionId;
-                await Clients.All.SendAsync("UserOnline", username);
-                await Clients.Caller.SendAsync("OnlineUsers", _userConnections.Keys.ToList());
-                Console.WriteLine($"✅ {username} подключился через JWT");
+                var username = GetUsername();
+                if (!string.IsNullOrEmpty(username))
+                {
+                    Console.WriteLine($"🔗 Попытка подключения: {username}");
+
+                    _userConnections[username] = Context.ConnectionId;
+                    await Clients.All.SendAsync("UserOnline", username);
+                    await Clients.Caller.SendAsync("OnlineUsers", _userConnections.Keys.ToList());
+
+                    Console.WriteLine($"✅ {username} подключился через JWT");
+                }
             }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ ОШИБКА В OnConnectedAsync: {ex.Message}");
+                Console.WriteLine($"❌ СТЕК: {ex.StackTrace}");
+            }
+
             await base.OnConnectedAsync();
         }
 
@@ -53,49 +72,22 @@ namespace CheburChat.API.Hubs
             return Context.User?.Identity?.Name;
         }
 
-        // ===== ОТПРАВКА СООБЩЕНИЯ С ПОДРОБНЫМИ ЛОГАМИ =====
-        public async Task SendMessage(string receiver, string content)
+        // ============================================================
+        // ===== ПОЛУЧИТЬ ОНЛАЙН ПОЛЬЗОВАТЕЛЕЙ =====
+        // ============================================================
+
+        public async Task GetOnlineUsers()
         {
-            var sender = GetUsername();
-            Console.WriteLine($"📨 [START] SendMessage: sender='{sender}', receiver='{receiver}', content='{content}'");
+            var username = GetUsername();
+            if (string.IsNullOrEmpty(username)) return;
 
-            if (string.IsNullOrEmpty(sender))
-            {
-                Console.WriteLine("❌ [ERROR] sender is null or empty");
-                await Clients.Caller.SendAsync("Error", "Не удалось определить отправителя");
-                return;
-            }
-
-            try
-            {
-                Console.WriteLine("📨 [1] Вызов MessageService.SendMessageAsync...");
-                var message = await _messageService.SendMessageAsync(sender, receiver, content, null);
-                Console.WriteLine($"✅ [2] Сообщение сохранено, ID: {message.Id}");
-
-                Console.WriteLine("📨 [3] Отправляем MessageSent отправителю...");
-                await Clients.Caller.SendAsync("MessageSent", message);
-                Console.WriteLine("✅ [4] MessageSent отправлен");
-
-                if (_userConnections.TryGetValue(receiver, out var receiverConnectionId))
-                {
-                    Console.WriteLine($"📨 [5] Отправляем NewMessage получателю {receiver}...");
-                    await Clients.Client(receiverConnectionId).SendAsync("NewMessage", message);
-                    Console.WriteLine($"✅ [6] Сообщение доставлено {receiver}");
-                }
-                else
-                {
-                    Console.WriteLine($"⚠️ [6] {receiver} не в сети, сообщение сохранено");
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"❌ [ERROR] Исключение: {ex.Message}");
-                Console.WriteLine($"❌ [ERROR] StackTrace: {ex.StackTrace}");
-                await Clients.Caller.SendAsync("Error", ex.Message);
-            }
+            var onlineUsers = _userConnections.Keys.ToList();
+            await Clients.Caller.SendAsync("OnlineUsers", onlineUsers);
         }
 
-        // ===== ОСТАЛЬНЫЕ МЕТОДЫ =====
+        // ============================================================
+        // ===== ДРУЗЬЯ =====
+        // ============================================================
 
         public async Task SendFriendRequest(string toUser)
         {
@@ -223,16 +215,10 @@ namespace CheburChat.API.Hubs
             }
         }
 
-        public async Task GetOnlineUsers()
-        {
-            var username = GetUsername();
-            if (string.IsNullOrEmpty(username)) return;
-
-            var onlineUsers = _userConnections.Keys.ToList();
-            await Clients.Caller.SendAsync("OnlineUsers", onlineUsers);
-        }
-
+        // ============================================================
         // ===== ПОСТЫ =====
+        // ============================================================
+
         public async Task SendNewPost(CreatePostDto dto)
         {
             var username = GetUsername();
@@ -317,6 +303,51 @@ namespace CheburChat.API.Hubs
             }
         }
 
+        // ============================================================
+        // ===== ЛИЧНЫЕ СООБЩЕНИЯ =====
+        // ============================================================
+
+        public async Task SendMessage(string receiver, string content, int? replyTo = null)
+        {
+            var sender = GetUsername();
+            Console.WriteLine($"📨 [START] SendMessage: sender='{sender}', receiver='{receiver}', content='{content}'");
+
+            if (string.IsNullOrEmpty(sender))
+            {
+                Console.WriteLine("❌ [ERROR] sender is null or empty");
+                await Clients.Caller.SendAsync("Error", "Не удалось определить отправителя");
+                return;
+            }
+
+            try
+            {
+                Console.WriteLine("📨 [1] Вызов MessageService.SendMessageAsync...");
+                var message = await _messageService.SendMessageAsync(sender, receiver, content, replyTo);
+                Console.WriteLine($"✅ [2] Сообщение сохранено, ID: {message.Id}");
+
+                Console.WriteLine("📨 [3] Отправляем MessageSent отправителю...");
+                await Clients.Caller.SendAsync("MessageSent", message);
+                Console.WriteLine("✅ [4] MessageSent отправлен");
+
+                if (_userConnections.TryGetValue(receiver, out var receiverConnectionId))
+                {
+                    Console.WriteLine($"📨 [5] Отправляем NewMessage получателю {receiver}...");
+                    await Clients.Client(receiverConnectionId).SendAsync("NewMessage", message);
+                    Console.WriteLine($"✅ [6] Сообщение доставлено {receiver}");
+                }
+                else
+                {
+                    Console.WriteLine($"⚠️ [6] {receiver} не в сети, сообщение сохранено");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ [ERROR] Исключение: {ex.Message}");
+                Console.WriteLine($"❌ [ERROR] StackTrace: {ex.StackTrace}");
+                await Clients.Caller.SendAsync("Error", ex.Message);
+            }
+        }
+
         public async Task SendTyping(string receiver, bool isTyping)
         {
             var sender = GetUsername();
@@ -351,6 +382,94 @@ namespace CheburChat.API.Hubs
             }
             catch (Exception ex)
             {
+                await Clients.Caller.SendAsync("Error", ex.Message);
+            }
+        }
+
+        // ============================================================
+        // ===== ГРУППОВЫЕ ЧАТЫ =====
+        // ============================================================
+
+        public async Task JoinGroup(int groupId)
+        {
+            var username = GetUsername();
+            if (string.IsNullOrEmpty(username))
+            {
+                await Clients.Caller.SendAsync("Error", "Не удалось определить пользователя");
+                return;
+            }
+
+            try
+            {
+                var isMember = await _groupService.IsMemberAsync(groupId, username);
+                if (!isMember)
+                {
+                    await Clients.Caller.SendAsync("Error", "Вы не участник этой группы");
+                    return;
+                }
+
+                await Groups.AddToGroupAsync(Context.ConnectionId, $"group-{groupId}");
+                Console.WriteLine($"🔗 {username} присоединился к группе {groupId}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ Ошибка JoinGroup: {ex.Message}");
+                await Clients.Caller.SendAsync("Error", ex.Message);
+            }
+        }
+
+        public async Task LeaveGroup(int groupId)
+        {
+            var username = GetUsername();
+            if (string.IsNullOrEmpty(username))
+            {
+                await Clients.Caller.SendAsync("Error", "Не удалось определить пользователя");
+                return;
+            }
+
+            try
+            {
+                await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"group-{groupId}");
+                Console.WriteLine($"🔗 {username} покинул группу {groupId}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ Ошибка LeaveGroup: {ex.Message}");
+                await Clients.Caller.SendAsync("Error", ex.Message);
+            }
+        }
+
+        public async Task SendGroupMessage(int groupId, string content, int? replyTo = null)
+        {
+            Console.WriteLine("🔥🔥🔥 SendGroupMessage ВЫЗВАН!!! 🔥🔥🔥");
+            var sender = GetUsername();
+            Console.WriteLine($"📨 SendGroupMessage вызван: groupId={groupId}, sender={sender}, content={content}");
+
+            if (string.IsNullOrEmpty(sender))
+            {
+                await Clients.Caller.SendAsync("Error", "Не удалось определить отправителя");
+                return;
+            }
+
+            try
+            {
+                var isMember = await _groupService.IsMemberAsync(groupId, sender);
+                if (!isMember)
+                {
+                    await Clients.Caller.SendAsync("Error", "Вы не участник этой группы");
+                    return;
+                }
+
+                var message = await _groupService.SendGroupMessageAsync(groupId, sender, content, replyTo);
+                Console.WriteLine($"✅ Групповое сообщение сохранено, ID: {message.Id}");
+
+                await Clients.Group($"group-{groupId}").SendAsync("NewGroupMessage", message);
+                Console.WriteLine($"📨 Групповое сообщение отправлено в группу {groupId}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ Ошибка в SendGroupMessage: {ex.Message}");
+                Console.WriteLine($"❌ Стек: {ex.StackTrace}");
                 await Clients.Caller.SendAsync("Error", ex.Message);
             }
         }

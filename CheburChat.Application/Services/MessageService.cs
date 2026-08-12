@@ -47,6 +47,32 @@ namespace CheburChat.Application.Services
             return await MapToResponseDto(message);
         }
 
+        // ===== ОТПРАВИТЬ ГОЛОСОВОЕ СООБЩЕНИЕ =====
+        public async Task<MessageResponseDto> SendVoiceMessageAsync(string sender, string receiver, string audioUrl, int duration)
+        {
+            if (sender == receiver)
+                throw new InvalidOperationException("Нельзя отправить сообщение самому себе");
+
+            var receiverExists = await _context.Users.AnyAsync(u => u.UserName == receiver);
+            if (!receiverExists)
+                throw new InvalidOperationException($"Пользователь '{receiver}' не найден");
+
+            var message = new Message
+            {
+                Sender = sender,
+                Receiver = receiver,
+                Content = audioUrl, // ← Ссылка на аудиофайл
+                Type = MessageTypeEnum.Voice,
+                Duration = duration,
+                CreateTime = DateTime.UtcNow
+            };
+
+            await _context.Messages.AddAsync(message);
+            await _context.SaveChangesAsync();
+
+            return await MapToResponseDto(message);
+        }
+
         // ===== ПОЛУЧИТЬ СООБЩЕНИЯ С ДРУГОМ =====
         public async Task<List<MessageResponseDto>> GetMessagesWithFriendAsync(string currentUser, string friend)
         {
@@ -158,7 +184,7 @@ namespace CheburChat.Application.Services
                 IsDelivered = message.IsDelivered,
                 IsEdited = message.IsEdited,
                 Type = message.Type.ToString().ToLower(),
-                Duration = message.Duration
+                Duration = message.Duration // ← Добавлено
             };
         }
     }

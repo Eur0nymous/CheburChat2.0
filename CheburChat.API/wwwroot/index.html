@@ -14,7 +14,7 @@
 
         body {
             font-family: 'Segoe UI', Arial, sans-serif;
-            max-width: 900px;
+            max-width: 1000px;
             margin: 30px auto;
             padding: 20px;
             background: #0a0a0a;
@@ -122,6 +122,21 @@
                 background: #ff1744;
             }
 
+        .btn-recording {
+            background: #ff1744;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
         .badge {
             display: inline-block;
             padding: 2px 10px;
@@ -204,23 +219,6 @@
             margin-top: 6px;
         }
 
-        .file-label {
-            display: inline-block;
-            padding: 4px 12px;
-            background: #222;
-            border: 1px dashed #444;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 12px;
-            color: #aaa;
-            transition: 0.2s;
-        }
-
-            .file-label:hover {
-                border-color: #ff2e2e;
-                color: #fff;
-            }
-
         .file-preview {
             max-width: 100%;
             max-height: 150px;
@@ -230,7 +228,8 @@
         }
 
         .friends-list,
-        .requests-list {
+        .requests-list,
+        .groups-list {
             margin-top: 10px;
             padding: 10px;
             background: #0a0a0a;
@@ -240,7 +239,8 @@
         }
 
         .friend-item,
-        .request-item {
+        .request-item,
+        .group-item {
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -249,7 +249,8 @@
         }
 
             .friend-item:last-child,
-            .request-item:last-child {
+            .request-item:last-child,
+            .group-item:last-child {
                 border-bottom: none;
             }
 
@@ -267,6 +268,54 @@
 
             .online-dot.offline {
                 background: #555;
+            }
+
+        .voice-player {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #1a1a1a;
+            padding: 4px 12px;
+            border-radius: 20px;
+        }
+
+            .voice-player audio {
+                max-width: 150px;
+                height: 30px;
+            }
+
+        .voice-duration {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .group-messages {
+            max-height: 300px;
+            overflow-y: auto;
+            background: #0a0a0a;
+            border-radius: 8px;
+            padding: 10px;
+            border: 1px solid #1a1a1a;
+            margin-top: 8px;
+        }
+
+        .group-message {
+            padding: 4px 0;
+            border-bottom: 1px solid #111;
+        }
+
+            .group-message:last-child {
+                border-bottom: none;
+            }
+
+            .group-message .sender {
+                color: #ff2e2e;
+                font-weight: 600;
+            }
+
+            .group-message .time {
+                color: #666;
+                font-size: 11px;
             }
     </style>
 </head>
@@ -336,6 +385,33 @@
         </div>
     </div>
 
+    <!-- ===== ГРУППОВЫЕ ЧАТЫ ===== -->
+    <div class="section">
+        <h2>👥 Групповые чаты</h2>
+        <div class="flex">
+            <input type="text" id="groupName" placeholder="Название группы" style="flex: 1;">
+            <input type="text" id="groupMembers" placeholder="Участники (через запятую)" style="flex: 1;">
+            <button onclick="createGroup()" class="btn">📝 Создать группу</button>
+        </div>
+        <div class="flex" style="margin-top: 6px;">
+            <button onclick="getGroups()" class="btn-secondary">📋 Мои группы</button>
+            <button onclick="getGroupMessages()" class="btn-secondary">💬 Сообщения группы</button>
+            <input type="number" id="groupIdInput" placeholder="ID группы" style="width: 120px;">
+            <button onclick="joinGroup()" class="btn-secondary">🔗 Присоединиться</button>
+            <button onclick="leaveGroup()" class="btn-secondary">🚪 Выйти</button>
+        </div>
+        <div class="flex" style="margin-top: 6px;">
+            <input type="text" id="groupMessageContent" placeholder="Сообщение в группу" style="flex: 1;">
+            <button onclick="sendGroupMessage()" class="btn">📤 Отправить</button>
+        </div>
+        <div id="groupsList" class="groups-list" style="display: none;">
+            <span style="color: #666;">Загрузите группы</span>
+        </div>
+        <div id="groupMessagesContainer" class="group-messages" style="display: none;">
+            <span style="color: #666;">Сообщения группы</span>
+        </div>
+    </div>
+
     <!-- ===== ПОСТЫ ===== -->
     <div class="section">
         <h2>📝 Посты</h2>
@@ -372,9 +448,9 @@
         </div>
     </div>
 
-    <!-- ===== СООБЩЕНИЯ ===== -->
+    <!-- ===== ЛИЧНЫЕ СООБЩЕНИЯ ===== -->
     <div class="section">
-        <h2>💌 Сообщения</h2>
+        <h2>💌 Личные сообщения</h2>
         <div class="flex">
             <input type="text" id="messageReceiver" placeholder="Кому" style="width: 150px;">
             <input type="text" id="messageContent" placeholder="Текст" style="flex: 1;">
@@ -384,6 +460,24 @@
             <button onclick="sendTyping(true)" class="btn-secondary">✍️ Печатает...</button>
             <button onclick="sendTyping(false)" class="btn-secondary">⏹️ Перестал печатать</button>
             <button onclick="markRead()" class="btn-secondary">📖 Отметить прочитанными</button>
+        </div>
+    </div>
+
+    <!-- ===== ГОЛОСОВЫЕ СООБЩЕНИЯ ===== -->
+    <div class="section">
+        <h2>🎤 Голосовые сообщения</h2>
+        <div class="flex">
+            <input type="text" id="voiceReceiver" placeholder="Кому" style="width: 150px;">
+            <button id="recordBtn" class="btn-secondary" onclick="startRecording()">🎤 Записать</button>
+            <span id="recordStatus" style="color: #666; font-size: 13px;">⏹ Готов</span>
+            <input type="file" id="voiceFile" accept="audio/*" style="flex: 1;">
+            <button onclick="sendVoiceMessage()" class="btn">📤 Отправить</button>
+        </div>
+        <div id="voicePreview" style="margin-top: 6px; display: none;">
+            <div class="voice-player">
+                <audio id="voiceAudio" controls></audio>
+                <span id="voiceDuration" class="voice-duration">0с</span>
+            </div>
         </div>
     </div>
 
@@ -412,6 +506,9 @@
     <script>
         let connection = null;
         let currentUser = '';
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
 
         // ============================================================
         // ===== АУТЕНТИФИКАЦИЯ =====
@@ -517,14 +614,14 @@
                 addLog(`📨 <strong>${data.FromUser}</strong> хочет добавить вас в друзья!`, 'friend');
                 document.getElementById('requestsList').style.display = 'block';
                 document.getElementById('requestsList').innerHTML = `
-                        <div class="request-item">
-                            <span>📨 <strong>${data.FromUser}</strong> хочет добавить вас в друзья</span>
-                            <div>
-                                <button onclick="acceptFriendRequestFrom('${data.FromUser}')" class="btn-success" style="padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; color: #fff; font-weight: 600;">✅</button>
-                                <button onclick="declineFriendRequestFrom('${data.FromUser}')" class="btn-danger" style="padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; color: #fff; font-weight: 600;">❌</button>
+                            <div class="request-item">
+                                <span>📨 <strong>${data.FromUser}</strong> хочет добавить вас в друзья</span>
+                                <div>
+                                    <button onclick="acceptFriendRequestFrom('${data.FromUser}')" class="btn-success" style="padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; color: #fff; font-weight: 600;">✅</button>
+                                    <button onclick="declineFriendRequestFrom('${data.FromUser}')" class="btn-danger" style="padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; color: #fff; font-weight: 600;">❌</button>
+                                </div>
                             </div>
-                        </div>
-                    `;
+                        `;
             });
 
             connection.on('FriendRequestSent', (data) => {
@@ -563,10 +660,18 @@
 
             connection.on('NewMessage', (message) => {
                 addLog(`💌 <strong>${message.sender}</strong> → ${message.receiver}: ${message.content}`, 'message');
+                if (message.type === 'voice') {
+                    addLog(`🎤 Голосовое сообщение от ${message.sender} (${message.duration || 0}с)`, 'message');
+                }
             });
 
             connection.on('MessageSent', (message) => {
                 addLog(`✅ Сообщение доставлено: ${message.content}`, 'message');
+            });
+
+            connection.on('NewGroupMessage', (message) => {
+                addLog(`👥 <strong>${message.sender}</strong> в группе: ${message.content}`, 'message');
+                displayGroupMessage(message);
             });
 
             connection.on('UserTyping', (data) => {
@@ -632,6 +737,11 @@
             const bio = document.getElementById('profileBio').value.trim();
             const city = document.getElementById('profileCity').value.trim();
             const avatarFile = document.getElementById('avatarFile').files[0];
+
+            if (!avatarFile) {
+                addLog('⚠️ Выберите файл для загрузки', 'error');
+                return;
+            }
 
             const formData = new FormData();
             if (bio) formData.append('bio', bio);
@@ -705,11 +815,11 @@
                 let html = '';
                 data.forEach(f => {
                     html += `
-                            <div class="friend-item">
-                                <span><span class="online-dot ${f.isOnline ? 'online' : 'offline'}"></span> ${f.username}</span>
-                                <span style="color: #666; font-size: 12px;">${f.isOnline ? '🟢 онлайн' : '⚪ офлайн'}</span>
-                            </div>
-                        `;
+                                <div class="friend-item">
+                                    <span><span class="online-dot ${f.isOnline ? 'online' : 'offline'}"></span> ${f.username}</span>
+                                    <span style="color: #666; font-size: 12px;">${f.isOnline ? '🟢 онлайн' : '⚪ офлайн'}</span>
+                                </div>
+                            `;
                 });
                 list.innerHTML = html;
             } catch (error) {
@@ -734,18 +844,186 @@
                 let html = '';
                 data.forEach(r => {
                     html += `
-                            <div class="request-item">
-                                <span>📨 <strong>${r.username}</strong></span>
-                                <div>
-                                    <button onclick="acceptFriendRequestFrom('${r.username}')" class="btn-success" style="padding: 2px 10px; border: none; border-radius: 4px; color: #fff; cursor: pointer;">✅</button>
-                                    <button onclick="declineFriendRequestFrom('${r.username}')" class="btn-danger" style="padding: 2px 10px; border: none; border-radius: 4px; color: #fff; cursor: pointer;">❌</button>
+                                <div class="request-item">
+                                    <span>📨 <strong>${r.username}</strong></span>
+                                    <div>
+                                        <button onclick="acceptFriendRequestFrom('${r.username}')" class="btn-success" style="padding: 2px 10px; border: none; border-radius: 4px; color: #fff; cursor: pointer;">✅</button>
+                                        <button onclick="declineFriendRequestFrom('${r.username}')" class="btn-danger" style="padding: 2px 10px; border: none; border-radius: 4px; color: #fff; cursor: pointer;">❌</button>
+                                    </div>
                                 </div>
-                            </div>
-                        `;
+                            `;
                 });
                 list.innerHTML = html;
             } catch (error) {
                 list.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${error.message}</span>`;
+            }
+        }
+
+        // ============================================================
+        // ===== ГРУППОВЫЕ ЧАТЫ =====
+        // ============================================================
+
+        async function createGroup() {
+            const name = document.getElementById('groupName').value.trim();
+            const members = document.getElementById('groupMembers').value.split(',').map(m => m.trim()).filter(m => m);
+
+            if (!name) {
+                addLog('❌ Введите название группы', 'error');
+                return;
+            }
+
+            if (members.length === 0) {
+                addLog('❌ Добавьте хотя бы одного участника', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/groups', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + localStorage.getItem('jwt_token')
+                    },
+                    body: JSON.stringify({ name, members })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    addLog(`✅ Группа "${name}" создана! ID: ${data.id}`, 'success');
+                    getGroups();
+                } else {
+                    addLog(`❌ ${data.error || 'Ошибка создания группы'}`, 'error');
+                }
+            } catch (error) {
+                addLog(`❌ Ошибка: ${error.message}`, 'error');
+            }
+        }
+
+        async function getGroups() {
+            const list = document.getElementById('groupsList');
+            list.style.display = 'block';
+            list.innerHTML = '<span style="color: #666;">Загрузка...</span>';
+
+            try {
+                const response = await fetch('/groups', {
+                    headers: { 'Authorization': 'Bearer ' + localStorage.getItem('jwt_token') }
+                });
+                const data = await response.json();
+                if (data.length === 0) {
+                    list.innerHTML = '<span style="color: #666;">🤷 Нет групп</span>';
+                    return;
+                }
+                let html = '';
+                data.forEach(g => {
+                    html += `
+                                <div class="group-item">
+                                    <span>👥 <strong>${g.name}</strong> (${g.memberCount} участников)</span>
+                                    <span style="color: #666; font-size: 12px;">${g.lastMessage || 'Нет сообщений'}</span>
+                                </div>
+                            `;
+                });
+                list.innerHTML = html;
+            } catch (error) {
+                list.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${error.message}</span>`;
+            }
+        }
+
+        function joinGroup() {
+            const groupId = parseInt(document.getElementById('groupIdInput').value);
+            if (!groupId || !connection) return;
+            connection.invoke('JoinGroup', groupId)
+                .then(() => addLog(`🔗 Присоединился к группе ${groupId}`, 'online'))
+                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
+        }
+
+        function leaveGroup() {
+            const groupId = parseInt(document.getElementById('groupIdInput').value);
+            if (!groupId || !connection) return;
+            connection.invoke('LeaveGroup', groupId)
+                .then(() => addLog(`🚪 Покинул группу ${groupId}`, 'offline'))
+                .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
+        }
+
+        async function sendGroupMessage() {
+            const groupId = parseInt(document.getElementById('groupIdInput').value);
+            const content = document.getElementById('groupMessageContent').value.trim();
+            if (!groupId || !content) {
+                addLog('❌ Введите ID группы и текст', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/groups/messages', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + localStorage.getItem('jwt_token')
+                    },
+                    body: JSON.stringify({ groupId, content })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    addLog(`✅ Сообщение в группу ${groupId} отправлено: ${content}`, 'success');
+                    // Обновляем сообщения группы
+                    getGroupMessages();
+                } else {
+                    addLog(`❌ ${data.error || 'Ошибка отправки'}`, 'error');
+                }
+            } catch (error) {
+                addLog(`❌ Ошибка: ${error.message}`, 'error');
+            }
+            document.getElementById('groupMessageContent').value = '';
+        }
+
+        function displayGroupMessage(message) {
+            const container = document.getElementById('groupMessagesContainer');
+            container.style.display = 'block';
+            const div = document.createElement('div');
+            div.className = 'group-message';
+            div.innerHTML = `
+                        <span class="sender">${message.sender}</span>
+                        <span>${message.content}</span>
+                        <span class="time">${new Date(message.createTime).toLocaleTimeString()}</span>
+                    `;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        async function getGroupMessages() {
+            const groupId = parseInt(document.getElementById('groupIdInput').value);
+            if (!groupId) {
+                addLog('❌ Введите ID группы', 'error');
+                return;
+            }
+
+            const container = document.getElementById('groupMessagesContainer');
+            container.style.display = 'block';
+            container.innerHTML = '<span style="color: #666;">Загрузка...</span>';
+
+            try {
+                const response = await fetch(`/groups/${groupId}/messages`, {
+                    headers: { 'Authorization': 'Bearer ' + localStorage.getItem('jwt_token') }
+                });
+                const data = await response.json();
+                container.innerHTML = '';
+                if (data.length === 0) {
+                    container.innerHTML = '<span style="color: #666;">📭 Нет сообщений</span>';
+                    return;
+                }
+                data.forEach(m => {
+                    const div = document.createElement('div');
+                    div.className = 'group-message';
+                    div.innerHTML = `
+                                <span class="sender">${m.sender}</span>
+                                <span>${m.content}</span>
+                                <span class="time">${new Date(m.createTime).toLocaleTimeString()}</span>
+                            `;
+                    container.appendChild(div);
+                });
+                container.scrollTop = container.scrollHeight;
+            } catch (error) {
+                container.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${error.message}</span>`;
             }
         }
 
@@ -809,13 +1087,13 @@
                 let html = '';
                 data.forEach(p => {
                     html += `
-                            <div style="padding: 8px; border-bottom: 1px solid #111;">
-                                <strong>${p.username}</strong>: ${p.content || '📎'}\n
-                                ${p.image ? `<img src="${p.image}" style="max-height: 80px; border-radius: 4px; margin-top: 4px;">` : ''}\n
-                                ${p.video ? `<video src="${p.video}" style="max-height: 80px; border-radius: 4px; margin-top: 4px;" controls></video>` : ''}\n
-                                <span style="color: #666; font-size: 11px;">❤️ ${p.likeCount || 0} 💬 ${p.commentCount || 0} | ${new Date(p.createTime).toLocaleTimeString()}</span>
-                            </div>
-                        `;
+                                <div style="padding: 8px; border-bottom: 1px solid #111;">
+                                    <strong>${p.username}</strong>: ${p.content || '📎'}\n
+                                    ${p.image ? `<img src="${p.image}" style="max-height: 80px; border-radius: 4px; margin-top: 4px;">` : ''}\n
+                                    ${p.video ? `<video src="${p.video}" style="max-height: 80px; border-radius: 4px; margin-top: 4px;" controls></video>` : ''}\n
+                                    <span style="color: #666; font-size: 11px;">❤️ ${p.likeCount || 0} 💬 ${p.commentCount || 0} | ${new Date(p.createTime).toLocaleTimeString()}</span>
+                                </div>
+                            `;
                 });
                 container.innerHTML = html;
             } catch (error) {
@@ -842,14 +1120,14 @@
                 }
                 const p = await response.json();
                 container.innerHTML = `
-                        <div style="padding: 8px;">
-                            <strong>${p.username}</strong>: ${p.content || '📎'}\n
-                            ${p.image ? `<img src="${p.image}" style="max-height: 150px; border-radius: 4px; margin-top: 4px;">` : ''}\n
-                            ${p.video ? `<video src="${p.video}" style="max-height: 150px; border-radius: 4px; margin-top: 4px;" controls></video>` : ''}\n
-                            <span style="color: #666; font-size: 11px;">❤️ ${p.likeCount || 0} 💬 ${p.commentCount || 0} | ${new Date(p.createTime).toLocaleTimeString()}</span>
-                            <div style="margin-top: 4px; font-size: 11px; color: #666;">ID: ${p.id}</div>
-                        </div>
-                    `;
+                            <div style="padding: 8px;">
+                                <strong>${p.username}</strong>: ${p.content || '📎'}\n
+                                ${p.image ? `<img src="${p.image}" style="max-height: 150px; border-radius: 4px; margin-top: 4px;">` : ''}\n
+                                ${p.video ? `<video src="${p.video}" style="max-height: 150px; border-radius: 4px; margin-top: 4px;" controls></video>` : ''}\n
+                                <span style="color: #666; font-size: 11px;">❤️ ${p.likeCount || 0} 💬 ${p.commentCount || 0} | ${new Date(p.createTime).toLocaleTimeString()}</span>
+                                <div style="margin-top: 4px; font-size: 11px; color: #666;">ID: ${p.id}</div>
+                            </div>
+                        `;
             } catch (error) {
                 container.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${error.message}</span>`;
             }
@@ -887,7 +1165,7 @@
         }
 
         // ============================================================
-        // ===== СООБЩЕНИЯ =====
+        // ===== ЛИЧНЫЕ СООБЩЕНИЯ =====
         // ============================================================
 
         function sendMessage() {
@@ -925,6 +1203,106 @@
             if (!receiver || !connection) return;
             connection.invoke('MarkMessagesAsRead', receiver)
                 .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
+        }
+
+        // ============================================================
+        // ===== ГОЛОСОВЫЕ СООБЩЕНИЯ =====
+        // ============================================================
+
+        function startRecording() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                addLog('❌ Ваш браузер не поддерживает запись', 'error');
+                return;
+            }
+
+            if (isRecording) {
+                stopRecording();
+                return;
+            }
+
+            navigator.mediaDevices.getUserMedia({ audio: true })
+                .then(stream => {
+                    mediaRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+                    mediaRecorder.ondataavailable = event => audioChunks.push(event.data);
+                    mediaRecorder.onstop = () => {
+                        const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                        if (audioBlob.size < 1000) {
+                            addLog('❌ Запись слишком короткая', 'error');
+                            return;
+                        }
+                        const url = URL.createObjectURL(audioBlob);
+                        document.getElementById('voiceAudio').src = url;
+                        document.getElementById('voicePreview').style.display = 'block';
+                        document.getElementById('voiceDuration').textContent = Math.round(audioBlob.size / 16000) + 'с';
+                        document.getElementById('recordStatus').textContent = '✅ Готово к отправке';
+                        document.getElementById('recordBtn').textContent = '🎤 Записать';
+                        document.getElementById('recordBtn').className = 'btn-secondary';
+                        isRecording = false;
+                        // Сохраняем blob для отправки
+                        window._voiceBlob = audioBlob;
+                    };
+                    mediaRecorder.start();
+                    isRecording = true;
+                    document.getElementById('recordStatus').textContent = '🔴 Запись...';
+                    document.getElementById('recordBtn').textContent = '⏹ Остановить';
+                    document.getElementById('recordBtn').className = 'btn-recording';
+                    addLog('🎤 Начата запись...', 'message');
+                })
+                .catch(err => {
+                    addLog(`❌ Ошибка доступа к микрофону: ${err.message}`, 'error');
+                });
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+                mediaRecorder.stream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        async function sendVoiceMessage() {
+            const receiver = document.getElementById('voiceReceiver').value.trim();
+            const audioBlob = window._voiceBlob;
+            const duration = parseInt(document.getElementById('voiceDuration').textContent) || 5;
+
+            if (!receiver) {
+                addLog('❌ Введите получателя', 'error');
+                return;
+            }
+
+            if (!audioBlob) {
+                addLog('❌ Сначала запишите голосовое сообщение', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('receiver', receiver);
+            formData.append('duration', duration.toString());
+            formData.append('audio', audioBlob, 'voice.webm');
+
+            try {
+                const response = await fetch('/messages/voice', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + localStorage.getItem('jwt_token')
+                    },
+                    body: formData
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    addLog(`🎤 Голосовое сообщение отправлено ${receiver} (${duration}с)`, 'success');
+                    document.getElementById('voicePreview').style.display = 'none';
+                    document.getElementById('recordStatus').textContent = '⏹ Готов';
+                    window._voiceBlob = null;
+                    document.getElementById('voiceAudio').src = '';
+                } else {
+                    addLog(`❌ ${data.error || 'Ошибка отправки голосового'}`, 'error');
+                }
+            } catch (error) {
+                addLog(`❌ Ошибка: ${error.message}`, 'error');
+            }
         }
 
         // ============================================================
