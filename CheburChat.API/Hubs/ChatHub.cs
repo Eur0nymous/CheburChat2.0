@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using CheburChat.Application.Services;
 using CheburChat.Application.DTOs;
 using CheburChat.Application.DTOs.Post;
+using CheburChat.Donain;
 using System.Security.Claims;
 
 namespace CheburChat.API.Hubs
@@ -14,15 +15,22 @@ namespace CheburChat.API.Hubs
         private readonly MessageService _messageService;
         private readonly FriendService _friendService;
         private readonly GroupService _groupService;
+        private readonly CallService _callService;
 
         private static readonly Dictionary<string, string> _userConnections = new();
 
-        public ChatHub(PostService postService, MessageService messageService, FriendService friendService, GroupService groupService)
+        public ChatHub(
+            PostService postService,
+            MessageService messageService,
+            FriendService friendService,
+            GroupService groupService,
+            CallService callService)
         {
             _postService = postService;
             _messageService = messageService;
             _friendService = friendService;
             _groupService = groupService;
+            _callService = callService;
             _friendService.SetUserConnections(_userConnections);
         }
 
@@ -57,6 +65,11 @@ namespace CheburChat.API.Hubs
 
         public override async Task OnDisconnectedAsync(Exception? exception)
         {
+            if (exception != null)
+            {
+                Console.WriteLine($"❌ Ошибка отключения: {exception.Message}");
+            }
+
             var username = GetUsername();
             if (!string.IsNullOrEmpty(username))
             {
@@ -441,7 +454,6 @@ namespace CheburChat.API.Hubs
 
         public async Task SendGroupMessage(int groupId, string content, int? replyTo = null)
         {
-            Console.WriteLine("🔥🔥🔥 SendGroupMessage ВЫЗВАН!!! 🔥🔥🔥");
             var sender = GetUsername();
             Console.WriteLine($"📨 SendGroupMessage вызван: groupId={groupId}, sender={sender}, content={content}");
 
@@ -471,6 +483,141 @@ namespace CheburChat.API.Hubs
                 Console.WriteLine($"❌ Ошибка в SendGroupMessage: {ex.Message}");
                 Console.WriteLine($"❌ Стек: {ex.StackTrace}");
                 await Clients.Caller.SendAsync("Error", ex.Message);
+            }
+        }
+
+        // ============================================================
+        // ===== ЗВОНКИ =====
+        // ============================================================
+
+        public async Task StartCall(string callee, CallType type)
+        {
+            var caller = GetUsername();
+            if (string.IsNullOrEmpty(caller))
+            {
+                await Clients.Caller.SendAsync("CallError", "Не удалось определить отправителя");
+                return;
+            }
+
+            try
+            {
+                var call = await _callService.CreateCallAsync(caller, callee, type);
+                Console.WriteLine($"📞 Звонок от {caller} к {callee}");
+
+                if (_userConnections.TryGetValue(callee, out var receiverConnectionId))
+                {
+                    await Clients.Client(receiverConnectionId).SendAsync("IncomingCall", call);
+                }
+
+                await Clients.Caller.SendAsync("CallInitiated", call);
+            }
+            catch (Exception ex)
+            {
+                await Clients.Caller.SendAsync("CallError", ex.Message);
+            }
+        }
+
+        public async Task AcceptCall(int callId)
+        {
+            var user = GetUsername();
+            if (string.IsNullOrEmpty(user)) return;
+
+            try
+            {
+                var call = await _callService.AcceptCallAsync(callId, user);
+                if (call == null)
+                {
+                    await Clients.Caller.SendAsync("CallError", "Звонок не найден");
+                    return;
+                }
+
+                if (_userConnections.TryGetValue(call.Caller, out var callerConnectionId))
+                {
+                    await Clients.Client(callerConnectionId).SendAsync("CallAccepted", call);
+                }
+
+                await Clients.Caller.SendAsync("CallConnected", call);
+                Console.WriteLine($"📞 Звонок {callId} принят пользователем {user}");
+            }
+            catch (Exception ex)
+            {
+                await Clients.Caller.SendAsync("CallError", ex.Message);
+            }
+        }
+
+        public async Task DeclineCall(int callId)
+        {
+            var user = GetUsername();
+            if (string.IsNullOrEmpty(user)) return;
+
+            try
+            {
+                var call = await _callService.DeclineCallAsync(callId, user);
+                if (call == null)
+                {
+                    await Clients.Caller.SendAsync("CallError", "Звонок не найден");
+                    return;
+                }
+
+                if (_userConnections.TryGetValue(call.Caller, out var callerConnectionId))
+                {
+                    await Clients.Client(callerConnectionId).SendAsync("CallDeclined", call);
+                }
+
+                await Clients.Caller.SendAsync("CallEnded", call);
+                Console.WriteLine($"📞 Звонок {callId} отклонён пользователем {user}");
+            }
+            catch (Exception ex)
+            {
+                await Clients.Caller.SendAsync("CallError", ex.Message);
+            }
+        }
+
+        public async Task EndCall(int callId)
+        {
+            var user = GetUsername();
+            if (string.IsNullOrEmpty(user)) return;
+
+            try
+            {
+                var call = await _callService.EndCallAsync(callId, user);
+                if (call == null)
+                {
+                    await Clients.Caller.SendAsync("CallError", "Звонок не найден");
+                    return;
+                }
+
+                if (_userConnections.TryGetValue(call.Caller, out var callerConnectionId))
+                {
+                    await Clients.Client(callerConnectionId).SendAsync("CallEnded", call);
+                }
+
+                if (_userConnections.TryGetValue(call.Callee, out var calleeConnectionId))
+                {
+                    await Clients.Client(calleeConnectionId).SendAsync("CallEnded", call);
+                }
+
+                Console.WriteLine($"📞 Звонок {callId} завершён пользователем {user}");
+            }
+            catch (Exception ex)
+            {
+                await Clients.Caller.SendAsync("CallError", ex.Message);
+            }
+        }
+
+        public async Task SendCallSignal(string to, string signal, int callId)
+        {
+            var from = GetUsername();
+            if (string.IsNullOrEmpty(from)) return;
+
+            if (_userConnections.TryGetValue(to, out var receiverConnectionId))
+            {
+                await Clients.Client(receiverConnectionId).SendAsync("CallSignal", new
+                {
+                    From = from,
+                    Signal = signal,
+                    CallId = callId
+                });
             }
         }
     }

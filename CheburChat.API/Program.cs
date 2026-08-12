@@ -38,6 +38,7 @@ builder.Services.AddScoped<MessageService>();
 builder.Services.AddScoped<JwtService>();
 builder.Services.AddScoped<FileService>();
 builder.Services.AddScoped<GroupService>();
+builder.Services.AddScoped<CallService>();
 
 // ============================================================
 // ===== JWT АУТЕНТИФИКАЦИЯ =====

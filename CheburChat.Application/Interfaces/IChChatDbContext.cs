@@ -34,6 +34,8 @@ namespace CheburChat.Application.Interfaces
         // ===== NOTIFICATIONS =====
         DbSet<Notification> Notifications { get; set; }
 
+        DbSet<Call> Calls { get; set; }
+
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }
 }

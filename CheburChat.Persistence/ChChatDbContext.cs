@@ -7,7 +7,7 @@ namespace CheburChat.Persistence
 {
     public class ChChatDbContext : DbContext, IChChatDbContext
     {
-        public DbSet<User> Users { get; set; } = null!;
+        public DbSet<User> Users { get; set; } = null!; 
         public DbSet<Post> Posts { get; set; } = null!;
         public DbSet<Comment> Comments { get; set; } = null!;
         public DbSet<Like> Likes { get; set; } = null!;
@@ -18,6 +18,7 @@ namespace CheburChat.Persistence
         public DbSet<GroupMember> GroupMembers { get; set; } = null!;
         public DbSet<GroupMessage> GroupMessages { get; set; } = null!;
         public DbSet<Notification> Notifications { get; set; } = null!;
+        public DbSet<Call> Calls { get; set; } = null!;
 
         public ChChatDbContext(DbContextOptions<ChChatDbContext> options)
             : base(options) { }

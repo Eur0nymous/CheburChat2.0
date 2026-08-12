@@ -5,6 +5,8 @@
     <meta charset="UTF-8">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js">
     </script>
+    <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js">
+    </script>
     <style>
         * {
             margin: 0;
@@ -122,20 +124,13 @@
                 background: #ff1744;
             }
 
-        .btn-recording {
-            background: #ff1744;
-            animation: pulse 1s infinite;
+        .btn-call {
+            background: #00bcd4;
         }
 
-        @keyframes pulse {
-            0%, 100% {
-                opacity: 1;
+            .btn-call:hover {
+                background: #26c6da;
             }
-
-            50% {
-                opacity: 0.5;
-            }
-        }
 
         .badge {
             display: inline-block;
@@ -153,6 +148,11 @@
             .badge.offline {
                 background: rgba(255, 46, 46, 0.2);
                 color: #ff2e2e;
+            }
+
+            .badge.call {
+                background: rgba(0, 188, 212, 0.2);
+                color: #00bcd4;
             }
 
         .logs {
@@ -213,18 +213,14 @@
             color: #00ff88;
         }
 
+        .call-log {
+            color: #00bcd4;
+        }
+
         #authStatus {
             font-size: 13px;
             color: #666;
             margin-top: 6px;
-        }
-
-        .file-preview {
-            max-width: 100%;
-            max-height: 150px;
-            border-radius: 8px;
-            margin-top: 8px;
-            border: 1px solid #222;
         }
 
         .friends-list,
@@ -317,6 +313,108 @@
                 color: #666;
                 font-size: 11px;
             }
+
+        .call-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 9999;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+            .call-overlay.active {
+                display: flex;
+            }
+
+        .call-card {
+            background: #1a1a1a;
+            border-radius: 20px;
+            padding: 40px;
+            text-align: center;
+            min-width: 300px;
+            border: 1px solid #333;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
+        }
+
+            .call-card .caller-avatar {
+                width: 80px;
+                height: 80px;
+                border-radius: 50%;
+                background: #ff2e2e;
+                margin: 0 auto 16px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 32px;
+                font-weight: 700;
+                color: #fff;
+            }
+
+            .call-card .caller-name {
+                font-size: 24px;
+                font-weight: 700;
+                margin-bottom: 4px;
+            }
+
+            .call-card .call-status {
+                color: #666;
+                font-size: 14px;
+                margin-bottom: 20px;
+            }
+
+            .call-card .call-actions {
+                display: flex;
+                gap: 16px;
+                justify-content: center;
+            }
+
+                .call-card .call-actions .btn {
+                    width: 56px;
+                    height: 56px;
+                    border-radius: 50%;
+                    padding: 0;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 20px;
+                }
+
+                .call-card .call-actions .btn-danger {
+                    background: #d50000;
+                }
+
+                    .call-card .call-actions .btn-danger:hover {
+                        background: #ff1744;
+                    }
+
+                .call-card .call-actions .btn-success {
+                    background: #00c853;
+                }
+
+                    .call-card .call-actions .btn-success:hover {
+                        background: #00e676;
+                    }
+
+                .call-card .call-actions .btn-call {
+                    background: #00bcd4;
+                }
+
+                    .call-card .call-actions .btn-call:hover {
+                        background: #26c6da;
+                    }
+
+            .call-card .call-timer {
+                font-size: 18px;
+                color: #00ff88;
+                font-family: monospace;
+                margin-bottom: 16px;
+            }
     </style>
 </head>
 <body>
@@ -349,6 +447,19 @@
         </div>
         <div style="margin-top: 8px; font-size: 14px;">
             👥 Онлайн: <span id="online-list">—</span>
+        </div>
+    </div>
+
+    <!-- ===== ЗВОНКИ ===== -->
+    <div class="section">
+        <h2>📞 Звонки</h2>
+        <div class="flex">
+            <input type="text" id="callUsername" placeholder="Кому" style="flex: 1;">
+            <button onclick="startCall()" class="btn-call">🎧 Позвонить</button>
+            <button onclick="endCall()" class="btn-danger">❌ Завершить</button>
+        </div>
+        <div style="margin-top: 8px; font-size: 13px; color: #666;">
+            📱 Peer ID: <span id="peerIdDisplay">Не инициализирован</span>
         </div>
     </div>
 
@@ -503,12 +614,36 @@
         </div>
     </div>
 
+    <!-- ===== CALL OVERLAY ===== -->
+    <div class="call-overlay" id="callOverlay">
+        <div class="call-card">
+            <div class="caller-avatar" id="callerAvatar">👤</div>
+            <div class="caller-name" id="callerName">Неизвестный</div>
+            <div class="call-status" id="callStatus">Соединение...</div>
+            <div class="call-timer" id="callTimer">00:00</div>
+            <div class="call-actions">
+                <button class="btn btn-danger" id="callEndBtn" onclick="endCall()">📴</button>
+                <button class="btn btn-success" id="callAcceptBtn" onclick="acceptIncomingCall()" style="display: none;">📞</button>
+                <button class="btn btn-danger" id="callDeclineBtn" onclick="declineIncomingCall()" style="display: none;">❌</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         let connection = null;
         let currentUser = '';
         let mediaRecorder = null;
         let audioChunks = [];
         let isRecording = false;
+
+        // ===== ПЕРЕМЕННЫЕ ДЛЯ ЗВОНКОВ =====
+        let peer = null;
+        let currentCall = null;
+        let localStream = null;
+        let isCallActive = false;
+        let callTimerInterval = null;
+        let callStartTime = null;
+        let incomingCallData = null;
 
         // ============================================================
         // ===== АУТЕНТИФИКАЦИЯ =====
@@ -614,14 +749,14 @@
                 addLog(`📨 <strong>${data.FromUser}</strong> хочет добавить вас в друзья!`, 'friend');
                 document.getElementById('requestsList').style.display = 'block';
                 document.getElementById('requestsList').innerHTML = `
-                            <div class="request-item">
-                                <span>📨 <strong>${data.FromUser}</strong> хочет добавить вас в друзья</span>
-                                <div>
-                                    <button onclick="acceptFriendRequestFrom('${data.FromUser}')" class="btn-success" style="padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; color: #fff; font-weight: 600;">✅</button>
-                                    <button onclick="declineFriendRequestFrom('${data.FromUser}')" class="btn-danger" style="padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; color: #fff; font-weight: 600;">❌</button>
+                                <div class="request-item">
+                                    <span>📨 <strong>${data.FromUser}</strong> хочет добавить вас в друзья</span>
+                                    <div>
+                                        <button onclick="acceptFriendRequestFrom('${data.FromUser}')" class="btn-success" style="padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; color: #fff; font-weight: 600;">✅</button>
+                                        <button onclick="declineFriendRequestFrom('${data.FromUser}')" class="btn-danger" style="padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; color: #fff; font-weight: 600;">❌</button>
+                                    </div>
                                 </div>
-                            </div>
-                        `;
+                            `;
             });
 
             connection.on('FriendRequestSent', (data) => {
@@ -706,6 +841,7 @@
                     document.getElementById('status-badge').textContent = '🟢 Онлайн';
                     addLog('✅ Подключено к SignalR с JWT!', 'online');
                     getOnlineUsers();
+                    initPeer();
                 })
                 .catch(err => {
                     addLog(`❌ Ошибка подключения: ${err.message || err}`, 'error');
@@ -720,6 +856,7 @@
                 document.getElementById('status-badge').textContent = '🔴 Отключён';
                 addLog('❌ Отключено', 'offline');
                 document.getElementById('online-list').textContent = '—';
+                endCall();
             }
         }
 
@@ -727,6 +864,263 @@
             if (connection && connection.state === signalR.HubConnectionState.Connected) {
                 connection.invoke('GetOnlineUsers');
             }
+        }
+
+        // ============================================================
+        // ===== ЗВОНКИ (как в старой версии) =====
+        // ============================================================
+
+        function initPeer() {
+            if (peer && !peer.destroyed) {
+                return;
+            }
+
+            const username = currentUser || 'anonymous';
+            const deviceId = Math.random().toString(36).substring(2, 6);
+            const peerId = username + '-' + deviceId;
+
+            peer = new Peer(peerId, {
+                host: '0.peerjs.com',
+                port: 443,
+                path: '/',
+                secure: true,
+                debug: 0
+            });
+
+            peer.on('open', (id) => {
+                document.getElementById('peerIdDisplay').textContent = id;
+                addLog(`📱 PeerJS инициализирован: ${id}`, 'call-log');
+                // Сохраняем Peer ID на сервер
+                fetch('/save_peer_id', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ peer_id: id })
+                }).catch(err => console.error('Save peer error:', err));
+            });
+
+            peer.on('call', (call) => {
+                if (isCallActive) {
+                    call.close();
+                    return;
+                }
+                console.log('📞 Входящий звонок от:', call.peer);
+                showIncomingCall(call);
+            });
+
+            peer.on('error', (err) => {
+                console.error('PeerJS error:', err);
+                addLog(`❌ PeerJS ошибка: ${err.message}`, 'error');
+                if (err.type === 'unavailable-id') {
+                    const newId = username + '-' + Math.random().toString(36).substring(2, 6);
+                    if (peer) {
+                        peer.destroy();
+                        peer = null;
+                    }
+                    setTimeout(initPeer, 1000);
+                }
+            });
+
+            peer.on('disconnected', () => {
+                addLog('📱 PeerJS отключён, переподключение...', 'call-log');
+                setTimeout(() => {
+                    if (peer && !peer.open) {
+                        peer.reconnect();
+                    }
+                }, 2000);
+            });
+        }
+
+        async function getPeerId(username) {
+            try {
+                const response = await fetch('/get_peer_id/' + username);
+                const data = await response.json();
+                if (data.peer_id) {
+                    return data.peer_id;
+                }
+            } catch (e) { }
+            return null;
+        }
+
+        function startCall() {
+            const callee = document.getElementById('callUsername').value.trim();
+            if (!callee) {
+                addLog('❌ Введите имя пользователя', 'error');
+                return;
+            }
+
+            if (!peer || !peer.open) {
+                addLog('❌ PeerJS не готов', 'error');
+                return;
+            }
+
+            // Запрашиваем микрофон
+            navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+                .then(stream => {
+                    localStream = stream;
+                    // Получаем Peer ID получателя
+                    return getPeerId(callee);
+                })
+                .then(peerId => {
+                    if (!peerId) {
+                        addLog(`❌ Не удалось найти Peer ID для ${callee}`, 'error');
+                        if (localStream) {
+                            localStream.getTracks().forEach(t => t.stop());
+                            localStream = null;
+                        }
+                        return;
+                    }
+                    // Звоним
+                    const call = peer.call(peerId, localStream);
+                    currentCall = call;
+                    isCallActive = true;
+
+                    call.on('stream', (remoteStream) => {
+                        addLog('📞 Соединение установлено!', 'success');
+                        document.getElementById('callStatus').textContent = 'В эфире';
+                        document.getElementById('callAcceptBtn').style.display = 'none';
+                        document.getElementById('callDeclineBtn').style.display = 'none';
+                        document.getElementById('callEndBtn').style.display = 'inline-block';
+                        document.getElementById('callOverlay').classList.add('active');
+                        document.getElementById('callerName').textContent = callee;
+                        document.getElementById('callerAvatar').textContent = callee.charAt(0).toUpperCase();
+
+                        // Воспроизводим аудио
+                        const audio = new Audio();
+                        audio.srcObject = remoteStream;
+                        audio.play();
+
+                        // Запускаем таймер
+                        callStartTime = new Date();
+                        startCallTimer();
+                    });
+
+                    call.on('close', () => {
+                        endCall();
+                    });
+
+                    call.on('error', (err) => {
+                        console.error('Call error:', err);
+                        addLog(`❌ Ошибка вызова: ${err.message}`, 'error');
+                        endCall();
+                    });
+
+                    // Уведомляем через SignalR
+                    if (connection && connection.state === signalR.HubConnectionState.Connected) {
+                        connection.invoke('StartCall', callee, 'Audio')
+                            .catch(err => console.error('SignalR error:', err));
+                    }
+
+                    addLog(`📞 Звонок ${callee}...`, 'call-log');
+                    document.getElementById('callStatus').textContent = 'Вызов...';
+                    document.getElementById('callerName').textContent = callee;
+                    document.getElementById('callerAvatar').textContent = callee.charAt(0).toUpperCase();
+                    document.getElementById('callAcceptBtn').style.display = 'none';
+                    document.getElementById('callDeclineBtn').style.display = 'none';
+                    document.getElementById('callEndBtn').style.display = 'inline-block';
+                    document.getElementById('callOverlay').classList.add('active');
+                })
+                .catch(err => {
+                    addLog(`❌ Ошибка доступа к микрофону: ${err.message}`, 'error');
+                    if (localStream) {
+                        localStream.getTracks().forEach(t => t.stop());
+                        localStream = null;
+                    }
+                });
+        }
+
+        function showIncomingCall(call) {
+            const caller = call.peer.split('-').slice(0, -1).join('-');
+            incomingCallData = call;
+            document.getElementById('callerName').textContent = caller;
+            document.getElementById('callerAvatar').textContent = caller.charAt(0).toUpperCase();
+            document.getElementById('callStatus').textContent = 'Входящий звонок...';
+            document.getElementById('callAcceptBtn').style.display = 'inline-block';
+            document.getElementById('callDeclineBtn').style.display = 'inline-block';
+            document.getElementById('callEndBtn').style.display = 'none';
+            document.getElementById('callOverlay').classList.add('active');
+        }
+
+        function acceptIncomingCall() {
+            const call = incomingCallData;
+            if (!call) return;
+
+            navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+                .then(stream => {
+                    localStream = stream;
+                    call.answer(stream);
+                    isCallActive = true;
+                    currentCall = call;
+
+                    call.on('stream', (remoteStream) => {
+                        const audio = new Audio();
+                        audio.srcObject = remoteStream;
+                        audio.play();
+                        document.getElementById('callStatus').textContent = 'В эфире';
+                        document.getElementById('callAcceptBtn').style.display = 'none';
+                        document.getElementById('callDeclineBtn').style.display = 'none';
+                        document.getElementById('callEndBtn').style.display = 'inline-block';
+                        addLog('📞 Звонок принят!', 'success');
+                        callStartTime = new Date();
+                        startCallTimer();
+                    });
+
+                    call.on('close', endCall);
+                    incomingCallData = null;
+                })
+                .catch(err => {
+                    addLog(`❌ Ошибка доступа к микрофону: ${err.message}`, 'error');
+                });
+        }
+
+        function declineIncomingCall() {
+            const call = incomingCallData;
+            if (call) {
+                call.close();
+                incomingCallData = null;
+            }
+            endCallUI();
+            addLog('📞 Звонок отклонён', 'call-log');
+        }
+
+        function endCall() {
+            if (currentCall) {
+                currentCall.close();
+                currentCall = null;
+            }
+            if (localStream) {
+                localStream.getTracks().forEach(t => t.stop());
+                localStream = null;
+            }
+            isCallActive = false;
+            incomingCallData = null;
+            if (callTimerInterval) {
+                clearInterval(callTimerInterval);
+                callTimerInterval = null;
+            }
+            document.getElementById('callTimer').textContent = '00:00';
+            endCallUI();
+            addLog('📞 Звонок завершён', 'call-log');
+        }
+
+        function endCallUI() {
+            document.getElementById('callOverlay').classList.remove('active');
+            document.getElementById('callAcceptBtn').style.display = 'none';
+            document.getElementById('callDeclineBtn').style.display = 'none';
+            document.getElementById('callEndBtn').style.display = 'inline-block';
+            document.getElementById('callStatus').textContent = 'Завершён';
+        }
+
+        function startCallTimer() {
+            if (callTimerInterval) {
+                clearInterval(callTimerInterval);
+            }
+            callTimerInterval = setInterval(() => {
+                if (!callStartTime) return;
+                const diff = Math.floor((new Date() - callStartTime) / 1000);
+                const mins = String(Math.floor(diff / 60)).padStart(2, '0');
+                const secs = String(diff % 60).padStart(2, '0');
+                document.getElementById('callTimer').textContent = `${mins}:${secs}`;
+            }, 1000);
         }
 
         // ============================================================
@@ -815,11 +1209,11 @@
                 let html = '';
                 data.forEach(f => {
                     html += `
-                                <div class="friend-item">
-                                    <span><span class="online-dot ${f.isOnline ? 'online' : 'offline'}"></span> ${f.username}</span>
-                                    <span style="color: #666; font-size: 12px;">${f.isOnline ? '🟢 онлайн' : '⚪ офлайн'}</span>
-                                </div>
-                            `;
+                                    <div class="friend-item">
+                                        <span><span class="online-dot ${f.isOnline ? 'online' : 'offline'}"></span> ${f.username}</span>
+                                        <span style="color: #666; font-size: 12px;">${f.isOnline ? '🟢 онлайн' : '⚪ офлайн'}</span>
+                                    </div>
+                                `;
                 });
                 list.innerHTML = html;
             } catch (error) {
@@ -844,14 +1238,14 @@
                 let html = '';
                 data.forEach(r => {
                     html += `
-                                <div class="request-item">
-                                    <span>📨 <strong>${r.username}</strong></span>
-                                    <div>
-                                        <button onclick="acceptFriendRequestFrom('${r.username}')" class="btn-success" style="padding: 2px 10px; border: none; border-radius: 4px; color: #fff; cursor: pointer;">✅</button>
-                                        <button onclick="declineFriendRequestFrom('${r.username}')" class="btn-danger" style="padding: 2px 10px; border: none; border-radius: 4px; color: #fff; cursor: pointer;">❌</button>
+                                    <div class="request-item">
+                                        <span>📨 <strong>${r.username}</strong></span>
+                                        <div>
+                                            <button onclick="acceptFriendRequestFrom('${r.username}')" class="btn-success" style="padding: 2px 10px; border: none; border-radius: 4px; color: #fff; cursor: pointer;">✅</button>
+                                            <button onclick="declineFriendRequestFrom('${r.username}')" class="btn-danger" style="padding: 2px 10px; border: none; border-radius: 4px; color: #fff; cursor: pointer;">❌</button>
+                                        </div>
                                     </div>
-                                </div>
-                            `;
+                                `;
                 });
                 list.innerHTML = html;
             } catch (error) {
@@ -916,11 +1310,11 @@
                 let html = '';
                 data.forEach(g => {
                     html += `
-                                <div class="group-item">
-                                    <span>👥 <strong>${g.name}</strong> (${g.memberCount} участников)</span>
-                                    <span style="color: #666; font-size: 12px;">${g.lastMessage || 'Нет сообщений'}</span>
-                                </div>
-                            `;
+                                    <div class="group-item">
+                                        <span>👥 <strong>${g.name}</strong> (${g.memberCount} участников)</span>
+                                        <span style="color: #666; font-size: 12px;">${g.lastMessage || 'Нет сообщений'}</span>
+                                    </div>
+                                `;
                 });
                 list.innerHTML = html;
             } catch (error) {
@@ -944,35 +1338,33 @@
                 .catch(err => addLog(`❌ Ошибка: ${err}`, 'error'));
         }
 
-        async function sendGroupMessage() {
+        function sendGroupMessage() {
             const groupId = parseInt(document.getElementById('groupIdInput').value);
             const content = document.getElementById('groupMessageContent').value.trim();
-            if (!groupId || !content) {
+            if (!groupId || !content || !connection) {
                 addLog('❌ Введите ID группы и текст', 'error');
                 return;
             }
 
-            try {
-                const response = await fetch('/groups/messages', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + localStorage.getItem('jwt_token')
-                    },
-                    body: JSON.stringify({ groupId, content })
-                });
+            fetch('/groups/messages', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + localStorage.getItem('jwt_token')
+                },
+                body: JSON.stringify({ groupId, content })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.id) {
+                        addLog(`✅ Сообщение в группу ${groupId} отправлено: ${content}`, 'success');
+                        getGroupMessages();
+                    } else {
+                        addLog(`❌ ${data.error || 'Ошибка отправки'}`, 'error');
+                    }
+                })
+                .catch(err => addLog(`❌ Ошибка: ${err.message}`, 'error'));
 
-                const data = await response.json();
-                if (response.ok) {
-                    addLog(`✅ Сообщение в группу ${groupId} отправлено: ${content}`, 'success');
-                    // Обновляем сообщения группы
-                    getGroupMessages();
-                } else {
-                    addLog(`❌ ${data.error || 'Ошибка отправки'}`, 'error');
-                }
-            } catch (error) {
-                addLog(`❌ Ошибка: ${error.message}`, 'error');
-            }
             document.getElementById('groupMessageContent').value = '';
         }
 
@@ -982,10 +1374,10 @@
             const div = document.createElement('div');
             div.className = 'group-message';
             div.innerHTML = `
-                        <span class="sender">${message.sender}</span>
-                        <span>${message.content}</span>
-                        <span class="time">${new Date(message.createTime).toLocaleTimeString()}</span>
-                    `;
+                            <span class="sender">${message.sender}</span>
+                            <span>${message.content}</span>
+                            <span class="time">${new Date(message.createTime).toLocaleTimeString()}</span>
+                        `;
             container.appendChild(div);
             container.scrollTop = container.scrollHeight;
         }
@@ -1015,10 +1407,10 @@
                     const div = document.createElement('div');
                     div.className = 'group-message';
                     div.innerHTML = `
-                                <span class="sender">${m.sender}</span>
-                                <span>${m.content}</span>
-                                <span class="time">${new Date(m.createTime).toLocaleTimeString()}</span>
-                            `;
+                                    <span class="sender">${m.sender}</span>
+                                    <span>${m.content}</span>
+                                    <span class="time">${new Date(m.createTime).toLocaleTimeString()}</span>
+                                `;
                     container.appendChild(div);
                 });
                 container.scrollTop = container.scrollHeight;
@@ -1087,13 +1479,13 @@
                 let html = '';
                 data.forEach(p => {
                     html += `
-                                <div style="padding: 8px; border-bottom: 1px solid #111;">
-                                    <strong>${p.username}</strong>: ${p.content || '📎'}\n
-                                    ${p.image ? `<img src="${p.image}" style="max-height: 80px; border-radius: 4px; margin-top: 4px;">` : ''}\n
-                                    ${p.video ? `<video src="${p.video}" style="max-height: 80px; border-radius: 4px; margin-top: 4px;" controls></video>` : ''}\n
-                                    <span style="color: #666; font-size: 11px;">❤️ ${p.likeCount || 0} 💬 ${p.commentCount || 0} | ${new Date(p.createTime).toLocaleTimeString()}</span>
-                                </div>
-                            `;
+                                    <div style="padding: 8px; border-bottom: 1px solid #111;">
+                                        <strong>${p.username}</strong>: ${p.content || '📎'}\n
+                                        ${p.image ? `<img src="${p.image}" style="max-height: 80px; border-radius: 4px; margin-top: 4px;">` : ''}\n
+                                        ${p.video ? `<video src="${p.video}" style="max-height: 80px; border-radius: 4px; margin-top: 4px;" controls></video>` : ''}\n
+                                        <span style="color: #666; font-size: 11px;">❤️ ${p.likeCount || 0} 💬 ${p.commentCount || 0} | ${new Date(p.createTime).toLocaleTimeString()}</span>
+                                    </div>
+                                `;
                 });
                 container.innerHTML = html;
             } catch (error) {
@@ -1120,14 +1512,14 @@
                 }
                 const p = await response.json();
                 container.innerHTML = `
-                            <div style="padding: 8px;">
-                                <strong>${p.username}</strong>: ${p.content || '📎'}\n
-                                ${p.image ? `<img src="${p.image}" style="max-height: 150px; border-radius: 4px; margin-top: 4px;">` : ''}\n
-                                ${p.video ? `<video src="${p.video}" style="max-height: 150px; border-radius: 4px; margin-top: 4px;" controls></video>` : ''}\n
-                                <span style="color: #666; font-size: 11px;">❤️ ${p.likeCount || 0} 💬 ${p.commentCount || 0} | ${new Date(p.createTime).toLocaleTimeString()}</span>
-                                <div style="margin-top: 4px; font-size: 11px; color: #666;">ID: ${p.id}</div>
-                            </div>
-                        `;
+                                <div style="padding: 8px;">
+                                    <strong>${p.username}</strong>: ${p.content || '📎'}\n
+                                    ${p.image ? `<img src="${p.image}" style="max-height: 150px; border-radius: 4px; margin-top: 4px;">` : ''}\n
+                                    ${p.video ? `<video src="${p.video}" style="max-height: 150px; border-radius: 4px; margin-top: 4px;" controls></video>` : ''}\n
+                                    <span style="color: #666; font-size: 11px;">❤️ ${p.likeCount || 0} 💬 ${p.commentCount || 0} | ${new Date(p.createTime).toLocaleTimeString()}</span>
+                                    <div style="margin-top: 4px; font-size: 11px; color: #666;">ID: ${p.id}</div>
+                                </div>
+                            `;
             } catch (error) {
                 container.innerHTML = `<span style="color: #ff4444;">❌ Ошибка: ${error.message}</span>`;
             }
@@ -1239,7 +1631,6 @@
                         document.getElementById('recordBtn').textContent = '🎤 Записать';
                         document.getElementById('recordBtn').className = 'btn-secondary';
                         isRecording = false;
-                        // Сохраняем blob для отправки
                         window._voiceBlob = audioBlob;
                     };
                     mediaRecorder.start();
