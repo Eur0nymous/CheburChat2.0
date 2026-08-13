@@ -144,6 +144,17 @@ namespace CheburChat.Application.Services
             await _context.SaveChangesAsync();
             return existingUser;
         }
+        // ===== ОБНОВИТЬ PEER ID =====
+        public async Task<bool> UpdatePeerIdAsync(string username, string peerId)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.UserName == username);
+            if (user == null)
+                return false;
+
+            user.PeerId = peerId;
+            await _context.SaveChangesAsync();
+            return true;
+        }
 
         // Удаление пользователя
         public async Task DeleteUserAsync(int id)

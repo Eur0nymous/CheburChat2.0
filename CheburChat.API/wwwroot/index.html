@@ -867,7 +867,7 @@
         }
 
         // ============================================================
-        // ===== ЗВОНКИ (как в старой версии) =====
+        // ===== ЗВОНКИ (с сохранением Peer ID на сервер) =====
         // ============================================================
 
         function initPeer() {
@@ -890,12 +890,27 @@
             peer.on('open', (id) => {
                 document.getElementById('peerIdDisplay').textContent = id;
                 addLog(`📱 PeerJS инициализирован: ${id}`, 'call-log');
-                // Сохраняем Peer ID на сервер
-                fetch('/save_peer_id', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ peer_id: id })
-                }).catch(err => console.error('Save peer error:', err));
+
+                // ===== СОХРАНЯЕМ PEER ID НА СЕРВЕР =====
+                const token = localStorage.getItem('jwt_token');
+                if (token) {
+                    fetch('/save_peer_id', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': 'Bearer ' + token
+                        },
+                        body: JSON.stringify({ peerId: id })
+                    })
+                        .then(res => {
+                            if (res.ok) {
+                                console.log('✅ Peer ID сохранён на сервере');
+                            } else {
+                                console.error('❌ Ошибка сохранения Peer ID');
+                            }
+                        })
+                        .catch(err => console.error('Save peer error:', err));
+                }
             });
 
             peer.on('call', (call) => {
@@ -930,18 +945,7 @@
             });
         }
 
-        async function getPeerId(username) {
-            try {
-                const response = await fetch('/get_peer_id/' + username);
-                const data = await response.json();
-                if (data.peer_id) {
-                    return data.peer_id;
-                }
-            } catch (e) { }
-            return null;
-        }
-
-        function startCall() {
+        async function startCall() {
             const callee = document.getElementById('callUsername').value.trim();
             if (!callee) {
                 addLog('❌ Введите имя пользователя', 'error');
@@ -953,79 +957,68 @@
                 return;
             }
 
-            // Запрашиваем микрофон
-            navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-                .then(stream => {
-                    localStream = stream;
-                    // Получаем Peer ID получателя
-                    return getPeerId(callee);
-                })
-                .then(peerId => {
-                    if (!peerId) {
-                        addLog(`❌ Не удалось найти Peer ID для ${callee}`, 'error');
-                        if (localStream) {
-                            localStream.getTracks().forEach(t => t.stop());
-                            localStream = null;
-                        }
-                        return;
+            try {
+                // ===== ПОЛУЧАЕМ PEER ID С СЕРВЕРА =====
+                const token = localStorage.getItem('jwt_token');
+                const response = await fetch('/get_peer_id/' + callee, {
+                    headers: {
+                        'Authorization': 'Bearer ' + token
                     }
-                    // Звоним
-                    const call = peer.call(peerId, localStream);
-                    currentCall = call;
-                    isCallActive = true;
+                });
 
-                    call.on('stream', (remoteStream) => {
-                        addLog('📞 Соединение установлено!', 'success');
-                        document.getElementById('callStatus').textContent = 'В эфире';
-                        document.getElementById('callAcceptBtn').style.display = 'none';
-                        document.getElementById('callDeclineBtn').style.display = 'none';
-                        document.getElementById('callEndBtn').style.display = 'inline-block';
-                        document.getElementById('callOverlay').classList.add('active');
-                        document.getElementById('callerName').textContent = callee;
-                        document.getElementById('callerAvatar').textContent = callee.charAt(0).toUpperCase();
+                if (!response.ok) {
+                    addLog(`❌ Не удалось найти Peer ID для ${callee}`, 'error');
+                    return;
+                }
 
-                        // Воспроизводим аудио
-                        const audio = new Audio();
-                        audio.srcObject = remoteStream;
-                        audio.play();
+                const data = await response.json();
+                const peerId = data.peer_id;
 
-                        // Запускаем таймер
-                        callStartTime = new Date();
-                        startCallTimer();
-                    });
+                if (!peerId) {
+                    addLog(`❌ Не удалось найти Peer ID для ${callee}`, 'error');
+                    return;
+                }
 
-                    call.on('close', () => {
-                        endCall();
-                    });
+                // ===== ЗАПРАШИВАЕМ МИКРОФОН =====
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                localStream = stream;
 
-                    call.on('error', (err) => {
-                        console.error('Call error:', err);
-                        addLog(`❌ Ошибка вызова: ${err.message}`, 'error');
-                        endCall();
-                    });
+                // ===== ЗВОНИМ =====
+                const call = peer.call(peerId, stream);
+                currentCall = call;
+                isCallActive = true;
 
-                    // Уведомляем через SignalR
-                    if (connection && connection.state === signalR.HubConnectionState.Connected) {
-                        connection.invoke('StartCall', callee, 'Audio')
-                            .catch(err => console.error('SignalR error:', err));
-                    }
-
-                    addLog(`📞 Звонок ${callee}...`, 'call-log');
-                    document.getElementById('callStatus').textContent = 'Вызов...';
-                    document.getElementById('callerName').textContent = callee;
-                    document.getElementById('callerAvatar').textContent = callee.charAt(0).toUpperCase();
+                call.on('stream', (remoteStream) => {
+                    addLog('📞 Соединение установлено!', 'success');
+                    document.getElementById('callStatus').textContent = 'В эфире';
                     document.getElementById('callAcceptBtn').style.display = 'none';
                     document.getElementById('callDeclineBtn').style.display = 'none';
                     document.getElementById('callEndBtn').style.display = 'inline-block';
                     document.getElementById('callOverlay').classList.add('active');
-                })
-                .catch(err => {
-                    addLog(`❌ Ошибка доступа к микрофону: ${err.message}`, 'error');
-                    if (localStream) {
-                        localStream.getTracks().forEach(t => t.stop());
-                        localStream = null;
-                    }
+                    document.getElementById('callerName').textContent = callee;
+                    document.getElementById('callerAvatar').textContent = callee.charAt(0).toUpperCase();
+
+                    const audio = new Audio();
+                    audio.srcObject = remoteStream;
+                    audio.play();
+
+                    callStartTime = new Date();
+                    startCallTimer();
                 });
+
+                call.on('close', endCall);
+                call.on('error', (err) => {
+                    console.error('Call error:', err);
+                    addLog(`❌ Ошибка вызова: ${err.message}`, 'error');
+                    endCall();
+                });
+
+                addLog(`📞 Звонок ${callee}...`, 'call-log');
+                showCallUI(callee, 'Вызов...');
+
+            } catch (err) {
+                addLog(`❌ Ошибка: ${err.message}`, 'error');
+            }
         }
 
         function showIncomingCall(call) {
@@ -1108,6 +1101,16 @@
             document.getElementById('callDeclineBtn').style.display = 'none';
             document.getElementById('callEndBtn').style.display = 'inline-block';
             document.getElementById('callStatus').textContent = 'Завершён';
+        }
+
+        function showCallUI(name, status) {
+            document.getElementById('callerName').textContent = name;
+            document.getElementById('callerAvatar').textContent = name.charAt(0).toUpperCase();
+            document.getElementById('callStatus').textContent = status;
+            document.getElementById('callAcceptBtn').style.display = 'none';
+            document.getElementById('callDeclineBtn').style.display = 'none';
+            document.getElementById('callEndBtn').style.display = 'inline-block';
+            document.getElementById('callOverlay').classList.add('active');
         }
 
         function startCallTimer() {

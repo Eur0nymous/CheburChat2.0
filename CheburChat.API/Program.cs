@@ -795,4 +795,53 @@ app.MapHub<ChatHub>("/chathub", options =>
                          Microsoft.AspNetCore.Http.Connections.HttpTransportType.LongPolling;
 });
 
+// ============================================================
+// ===== PEER ID ENDPOINTS (для звонков) =====
+// ============================================================
+
+// POST /save_peer_id - сохранить Peer ID
+app.MapPost("/save_peer_id", async (UserService userService, HttpContext http) =>
+{
+    try
+    {
+        var username = http.User?.Identity?.Name ?? "Anonymous";
+        if (string.IsNullOrEmpty(username))
+            return Results.Unauthorized();
+
+        var request = await http.Request.ReadFromJsonAsync<SavePeerIdDto>();
+        if (request == null || string.IsNullOrEmpty(request.PeerId))
+            return Results.BadRequest(new { error = "PeerId не указан" });
+
+        var result = await userService.UpdatePeerIdAsync(username, request.PeerId);
+        if (!result)
+            return Results.NotFound(new { error = "Пользователь не найден" });
+
+        Console.WriteLine($"📱 Peer ID сохранён для {username}: {request.PeerId}");
+        return Results.Ok(new { message = "Peer ID сохранён" });
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"❌ Ошибка сохранения Peer ID: {ex.Message}");
+        return Results.BadRequest(new { error = ex.Message });
+    }
+}).RequireAuthorization();
+
+// GET /get_peer_id/{username} - получить Peer ID пользователя
+app.MapGet("/get_peer_id/{username}", async (UserService userService, string username) =>
+{
+    try
+    {
+        var user = await userService.GetUserByUsernameAsync(username);
+        if (user == null || string.IsNullOrEmpty(user.PeerId))
+            return Results.NotFound(new { error = "Peer ID не найден" });
+
+        return Results.Ok(new { peer_id = user.PeerId });
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"❌ Ошибка получения Peer ID: {ex.Message}");
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 app.Run();
